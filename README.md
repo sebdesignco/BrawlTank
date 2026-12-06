@@ -22,6 +22,7 @@ zerstörbares Gelände, Wind, Sold und Depot zwischen den Runden. Entwickelt fü
 - Munition: Sprenggranate 7,5 cm, 8,8-cm-Granate, Rollmine (3 Stufen), Springgranate, Bunkerbrecher, Katjuscha-Salve, Napalm (2 Stufen), Streubombe (2 Stufen), V2-Rakete, Lenkflugkörper, Hochenergielaser, Splitterhagel (2 Stufen), Rundumschlag, Luftschlag, Zar-Bombe, Erdwall, Räumladung, Wühlmaus (3 Stufen)
 - Ausrüstung: Feldreparatur, Reaktiv-/Verbund-/Keramikpanzerung, Abfangdrohne, Gefechtsautomatik, Fallschirm (schaltbar), Treibstoff
 - Schadensmodell: Volltreffer zerstört, sonst linearer Abfall bis zum Rand des Feuerballs; Panzerung = größte Treibladung, unter 20 zerstört; Schutzpanzerungen schlucken 90/95/99 % je Treffer
+- Geld: 100 Sold je Schadenspunkt, Kopfgeld 10.000–30.000 je KI-Stufe bzw. 40.000 für Menschen, Eigentor −10.000; kein Rundenbonus, keine Zinsen. Startkapital 25.000 / 50.000 / 100.000, jeder Kauf ist ein Stück
 - Spielregeln zum Einstellen: Zugfolge (reihum / Salve), Feldgrenze (offen, Prallwand, Umlauf, Beton, Zufall), Wind (Stärke, Wechsel je Zug oder je Runde), Arsenal (Depot mit Sold oder alles an Bord), Flugbahnen zeigen (an/aus), Zeitraffer 1×/2×/4×
 - Schauplätze: Steppe, Winter, Wüste, Nachtgefecht, Trümmerstadt
 - KI in drei Stufen: Rekrut, Veteran, Elite

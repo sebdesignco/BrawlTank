@@ -8,7 +8,7 @@ const UI = {
   cfg: null,
 
   defaults() {
-    return { rounds: 5, wind: 1, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 0, money: 3000, theme: 'random', count: 2,
+    return { rounds: 5, wind: 1, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 0, money: 50000, theme: 'random', count: 2,
       players: COLORS.map((c, i) => ({ name: i === 0 ? 'Spieler 1' : AI_NAMES[i - 1], ai: i === 0 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id })) };
   },
 
@@ -139,7 +139,8 @@ const UI = {
     this.seg('oWindFix', [0, 1], c.windFix | 0, v => ['ZUG', 'RUNDE'][v], v => c.windFix = v);
     this.seg('oTrace', [0, 1], c.trace | 0, v => ['AUS', 'AN'][v], v => c.trace = v);
     this.seg('oStock', [0, 1], c.unlimited | 0, v => ['DEPOT', 'ALLES'][v], v => c.unlimited = v);
-    this.seg('oMoney', [1500, 3000, 8000], c.money, v => String(v / 1000).replace('.', ',') + 'K', v => c.money = v);
+    if (!(c.money >= 10000)) c.money = 50000;
+    this.seg('oMoney', [25000, 50000, 100000], c.money, v => v / 1000 + 'K', v => c.money = v);
     const th = THEMES.find(t => t.id === c.theme); $('oTheme').textContent = th ? th.name.toUpperCase() : 'WECHSELND';
     const list = $('plist'); list.innerHTML = '';
     c.players.slice(0, c.count).forEach((p, i) => {
@@ -279,7 +280,7 @@ const UI = {
       $('rNext').textContent = 'NEUES GEFECHT';
     } else {
       this.table(false);
-      $('rTitle').textContent = `RUNDE ${S.round} VON ${S.rounds}`; $('rSub').textContent = w ? `${w.name.toUpperCase()} HÄLT DAS FELD · +1.500 SOLD` : 'KEIN ÜBERLEBENDER';
+      $('rTitle').textContent = `RUNDE ${S.round} VON ${S.rounds}`; $('rSub').textContent = w ? `${w.name.toUpperCase()} HÄLT DAS FELD` : 'KEIN ÜBERLEBENDER';
       $('rNext').textContent = 'INS DEPOT';
     }
     this.show('result');

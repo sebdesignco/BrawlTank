@@ -24,7 +24,7 @@ function newMatch(cfg, defer) {
   S.cfg = cfg; S.demo = !!cfg.demo; S.round = 0; S.rounds = cfg.rounds;
   S.players = cfg.players.map((p, i) => ({
     id: i, name: p.name, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
-    money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: { fuel: 30, chute: 1 },
+    money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: {},
   }));
   if (S.demo) S.players.forEach(p => Object.assign(p.inv, { he88: 9, katjuscha: 3, napalm: 3, cluster: 3, v2: 2, airstrike: 2, roller: 3, bunker: 3, hail: 2 }));
   if (defer) {                                              // erst ins Depot, dann die erste Runde
@@ -80,7 +80,7 @@ function startRound() {
   S.liq = new Float32Array(S.W + 1); S.liqSrc = []; S.liqOn = false; S.liqA = 1e9; S.liqB = -1e9; S.liqT = 0;
   if (S.cfg.unlimited) stockAll();
   S.walls = (S.cfg.walls | 0) === 4 ? (Math.random() * 4) | 0 : S.cfg.walls | 0;
-  S.traces = []; S.players.forEach(p => { p.drone = null; });
+  S.traces = []; S.dry = 0; S.players.forEach(p => { p.drone = null; });
   for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch', 'beams']) S[k].length = 0;
   const n = S.players.length, slots = shuffle(S.players.map((_, i) => i));
   S.players.forEach((p, i) => {
@@ -150,6 +150,7 @@ function fire(p) {
   if (S.phase !== 'aim' || p !== S.cur) return;
   const w = WEAPONS[p.weapon];
   if (w.qty !== Infinity) p.inv[w.id]--;
+  S.dry = (S.dry || 0) + 1;
   p.power = Math.min(p.power, maxPower(p)); UI.onFire(p);
   if (S.cfg.sync) {                                         // Salve: erst legen alle fest, dann feuern alle zugleich
     p.lock = w;
@@ -282,16 +283,18 @@ function damage(t, amt, owner) {
   floatText(t.x + rnd(-6, 6), t.y - 22, '−' + amt, '#ff5a44');
   if (owner) {
     t.lastHitBy = owner;
-    if (owner !== t) { earn(owner, amt * 10); owner.roundDmg += amt; owner.dmgTotal += amt; }
+    if (owner !== t) { S.dry = 0; earn(owner, amt * 100); owner.roundDmg += amt; owner.dmgTotal += amt; }
   }
   if (t.hp < DEAD_HP) { t.dying = .45; }
 }
-function earn(p, m) { p.money += m; p.score += m; }
+function earn(p, m) { p.money = Math.max(0, p.money + m); p.score += m; }
+const bounty = t => t.ai ? [0, 10000, 20000, 30000][t.ai] : 40000;   // Kopfgeld nach Stärke des Gegners
 
 function killTank(t) {
   t.alive = false; t.dying = 0; t.hp = 0;
   const k = t.lastHitBy;
-  if (k && k !== t && k.alive !== undefined) { earn(k, 500); k.kills++; k.roundKills++; floatText(k.x, k.y - 34, 'ABSCHUSS +500', '#ffd45c'); }
+  if (k && k !== t && k.alive !== undefined) { const b = bounty(t); earn(k, b); k.kills++; k.roundKills++; floatText(k.x, k.y - 34, 'ABSCHUSS +' + fmt(b), '#ffd45c'); }
+  else if (k === t) { earn(t, -10000); floatText(t.x, t.y - 34, 'EIGENTOR −10.000', '#ff5a44'); }
   if (Math.random() < .6) floatText(t.x, t.y - 44, '„' + pick(TAUNT_DIE) + '“', '#fff');
   const fate = Math.random();                               // Abgang: normale Detonation, Munitionsbrand oder auslaufender Treibstoff
   if (fate < .6) explode(t.x, t.y - 4, 28, 26, k);
@@ -325,7 +328,12 @@ function update(dt) {
     const busy = S.projectiles.length || S.liqOn || S.blasts.some(q => q.rc < q.r) || S.planes.length || S.timers.length || S.players.some(t => t.alive && (t.falling || t.dying));
     if (busy) S.settleT = 0;
     else if ((S.settleT += dt) > .75) {
-      if (S.players.filter(t => t.alive).length <= 1) endRound(); else nextTurn();
+      const live = S.players.filter(t => t.alive);
+      if (live.length <= 1) endRound();
+      else if (S.dry > live.length * 3 + 3) {                // Patt: lange kein Treffer mehr – Verschleiß setzt allen zu
+        S.dry -= live.length; S.settleT = 0; floatText(CAM.x, CAM.top + 70, 'PATT – VERSCHLEISS', '#ffb34a');
+        live.forEach(t => damage(t, 8, null));
+      } else nextTurn();
     }
   }
 }
@@ -609,7 +617,7 @@ function useItem(p, id) {
 }
 function equip(p, id) {
   if (!(p.inv[id] > 0)) return false;
-  if (id === 'repair') { if (p.hp >= 100) return false; p.hp = Math.min(100, p.hp + 40); floatText(p.x, p.y - 26, '+40', '#7be26a'); }
+  if (id === 'repair') { if (p.hp >= 100) return false; p.hp = Math.min(100, p.hp + 10); floatText(p.x, p.y - 26, '+10', '#7be26a'); }
   else if (WEAPONS[id].cap) { const w = WEAPONS[id]; p.shield = p.shMax = w.cap; p.shFrac = w.frac; floatText(p.x, p.y - 26, w.name.toUpperCase(), '#ffd45c'); }
   else if (id === 'drone') { if (p.drone) return false; p.drone = { x: p.x, y: p.y - 12 }; floatText(p.x, p.y - 34, 'ABFANGDROHNE', '#9fe0ff'); }
   else return false;
@@ -646,8 +654,7 @@ function droneDown(t) {
 function endRound() {
   S.phase = 'roundEnd'; S.cur = null;
   const w = S.players.find(p => p.alive) || null; S.roundWinner = w;
-  if (w) { earn(w, 1500); w.wins++; }
-  S.players.forEach(p => { earn(p, 400); p.money += Math.round(p.money * .05 / 10) * 10; });   // Sold + 5 % Zinsen aufs Guthaben
+  if (w) w.wins++;                                          // Geld gibt es nur für Schaden und Abschüsse
   if (S.demo) { S.timers.push({ t: 2.5, fn: startRound }); return; }
   SFX.win();
   S.timers.push({ t: 1.4, fn: () => UI.showRoundEnd() });
@@ -673,7 +680,7 @@ function aiPlan(p) {
   const target = p.ai === 1 ? pick(foes) : foes.slice().sort((a, b) => (a.hp + Math.abs(a.x - p.x) * .08) - (b.hp + Math.abs(b.x - p.x) * .08))[Math.random() < .75 ? 0 : (Math.random() * foes.length) | 0];
   const dist = Math.abs(target.x - p.x);
   // Ausrüstung
-  if (p.hp < 45 && p.inv.repair > 0) useItem(p, 'repair');
+  while (p.hp < 60 && p.inv.repair > 0 && useItem(p, 'repair'));
   if (p.shield <= 0) useItem(p, 'shield3') || useItem(p, 'shield2') || useItem(p, 'shield');
   if (!p.drone) useItem(p, 'drone');
   // Munition
@@ -716,7 +723,7 @@ function aiAct(p, dt) {
 function aiShop(p) {
   let guard = 0;
   while (guard++ < 12) {
-    const opts = WEAPON_LIST.filter(w => w.price > 0 && w.price <= p.money - 500 && w.id !== 'dirt' && !w.noAI && (w.id !== 'fuel') && (w.id !== 'chute' || !(p.inv.chute > 1)) && (w.id !== 'auto' || !(p.inv.auto > 0)) && (w.kind !== 'item' || !(p.inv[w.id] > 0)));
+    const opts = WEAPON_LIST.filter(w => w.price > 0 && w.price <= p.money && w.id !== 'dirt' && !w.noAI && (w.id !== 'fuel') && (w.id !== 'chute' || !(p.inv.chute > 1)) && (w.id !== 'auto' || !(p.inv.auto > 0)) && (w.kind !== 'item' || !(p.inv[w.id] > 0)));
     if (!opts.length || Math.random() < .12) break;
     buy(p, pick(opts).id);
   }

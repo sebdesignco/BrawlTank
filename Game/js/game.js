@@ -1,6 +1,6 @@
 'use strict';
 /* ===== BrawlTank – Spiellogik ===== */
-const V = { cw: 0, ch: 0, sc: 1, oy: 0, dpr: 1 };
+const V = { cw: 0, ch: 0, sc0: 1, dpr: 1, hudT: 0, hudB: 0 };
 const S = {
   players: [], projectiles: [], particles: [], fires: [], planes: [], timers: [], texts: [], blasts: [], props: [], scorch: [], clouds: [],
   phase: 'idle', demo: false, W: 850, h: null, wind: 0, cur: null, time: 0, shake: 0, flash: 0, terrainDirty: true, theme: THEMES[0],
@@ -32,14 +32,14 @@ function newMatch(cfg) {
 
 function genTerrain() {
   const W = S.W, h = new Float32Array(W + 1), ro = S.theme.rough;
-  const base = rnd(168, 192);
-  const amp = [rnd(28, 55) * ro, rnd(12, 26) * ro, rnd(4, 9) * ro, 2];
-  const fr = [rnd(.004, .008), rnd(.012, .021), rnd(.03, .05), .12];
+  const base = rnd(405, 440);
+  const amp = [rnd(55, 95) * ro, rnd(22, 42) * ro, rnd(7, 14) * ro, 2.5];
+  const fr = [rnd(.0022, .0042), rnd(.007, .013), rnd(.024, .04), .11];
   const ph = fr.map(() => rnd(0, 7));
   for (let i = 0; i <= W; i++) {
     let y = base;
     for (let k = 0; k < 4; k++) y += amp[k] * Math.sin(i * fr[k] + ph[k]);
-    h[i] = clamp(y, 92, 238);
+    h[i] = clamp(y, 255, 525);
   }
   S.h = h;
 }
@@ -48,8 +48,8 @@ function startRound() {
   S.round++;
   const want = S.cfg.theme;
   S.theme = THEMES.find(t => t.id === want) || THEMES[(S.round - 1 + (S.themeSeed || 0)) % THEMES.length];
-  S.W = Math.max(600, Math.round(V.cw / (V.ch / WORLD_H)));
-  layoutView();
+  S.W = 1100 + 180 * S.players.length;
+  S.dirty = null;
   genTerrain();
   for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'scorch']) S[k].length = 0;
   const n = S.players.length, slots = shuffle(S.players.map((_, i) => i));
@@ -68,15 +68,14 @@ function startRound() {
   for (let i = 0, c = Math.round(S.W / 42); i < c; i++) {
     const x = rnd(15, S.W - 15);
     if (S.players.some(p => Math.abs(p.x - x) < 18)) continue;
-    S.props.push({ x, y: groundAt(x), type: pick(S.theme.props), s: rnd(.8, 1.25), flip: Math.random() < .5 });
+    const type = pick(S.theme.props); S.props.push({ x, y: groundAt(x), type, hu: PROP_SIZE[type][0], sink: PROP_SIZE[type][1], s: rnd(.8, 1.2), flip: Math.random() < .5 });
   }
-  S.clouds = Array.from({ length: 6 }, () => ({ x: rnd(0, S.W), y: rnd(42, 105), s: rnd(.7, 1.6), v: rnd(.6, 1.4) }));
   const wm = [0, 5, 10][S.cfg.wind];
   S.wind = Math.round(rnd(-wm, wm));
   S.order = shuffle(S.players.map((_, i) => i)); S.turnPos = -1; S.cur = null;
   S.phase = 'intro'; S.flash = 0; S.shake = 0; S.terrainDirty = true;
   S.timers.push({ t: S.demo ? .5 : 1.6, fn: nextTurn });
-  renderBackground();
+  CAM.focusX = S.W / 2; snapCamera();
   UI.onRoundStart();
 }
 
@@ -88,19 +87,21 @@ function nextTurn() {
   S.cur = p; S.phase = 'aim'; S.settleT = 0;
   if (!ammo(p, p.weapon)) p.weapon = 'he75';
   if (p.ai) aiPlan(p);
+  CAM.focusX = clamp(p.x + (p.angle > 90 ? -1 : 1) * 50, 0, S.W);
   UI.onTurn(p);
 }
 
 function ammo(p, id) { return id === 'he75' ? Infinity : (p.inv[id] || 0); }
 
 /* ---------- Geometrie ---------- */
-function pivotLocal(m) { return { x: m.t.off + m.t.w * .22, y: -4.6 - m.hh - m.t.h * .5 }; }
+function pivotLocal(m) { const s = SPRITE_META.tanks[m.id], u = m.L / s.w; return { x: (s.px - s.w / 2) * u, y: (s.py - s.h) * u + SINK }; }
+function gunLen(m) { const s = SPRITE_META.tanks[m.id]; return s.glen * m.L / s.w; }
 function pivotWorld(p, angle = p.angle) {
   const f = angle > 90 ? -1 : 1, pl = pivotLocal(p.model), lx = f * pl.x, ly = pl.y, c = Math.cos(p.tilt), s = Math.sin(p.tilt);
   return { x: p.x + lx * c - ly * s, y: p.y + lx * s + ly * c };
 }
 function muzzlePos(p, angle = p.angle) {
-  const pv = pivotWorld(p, angle), a = rad(angle), l = p.model.b.len;
+  const pv = pivotWorld(p, angle), a = rad(angle), l = gunLen(p.model);
   return { x: pv.x + Math.cos(a) * l, y: pv.y - Math.sin(a) * l };
 }
 
@@ -143,20 +144,21 @@ function carve(cx, cy, r) {
     if (h[i] >= top) h[i] = bot; else h[i] += 1.8 * c;   // überhängende Erde sackt nach
     if (h[i] > FLOOR) h[i] = FLOOR;
   }
-  S.terrainDirty = true;
+  markDirty(cx - r, cx + r);
 }
 function addDirt(cx, cy, r) {
   for (let i = Math.max(0, Math.ceil(cx - r)); i <= Math.min(S.W, Math.floor(cx + r)); i++) {
     const dx = i - cx, c = Math.sqrt(r * r - dx * dx);
-    S.h[i] = Math.max(60, S.h[i] - c * 1.25);
+    S.h[i] = Math.max(120, S.h[i] - c * 1.25);
   }
-  S.terrainDirty = true;
+  markDirty(cx - r, cx + r);
 }
 
 /* ---------- Explosion & Schaden ---------- */
 function explode(x, y, r, dmg, owner, opt = {}) {
   carve(x, y, r);
-  S.scorch.push({ x, y, r: r * 1.25 }); if (S.scorch.length > 40) S.scorch.shift();
+  S.scorch.push({ x, y, r: r * 1.25 }); if (S.scorch.length > 60) S.scorch.shift();
+  markDirty(x - r * 1.5, x + r * 1.5);
   for (const t of S.players) {
     if (!t.alive) continue;
     const d = Math.hypot(t.x - x, t.y - 5 - y), reach = r + 9;
@@ -223,7 +225,7 @@ function update(dt) {
   for (let i = S.blasts.length - 1; i >= 0; i--) if ((S.blasts[i].t += dt) > S.blasts[i].dur) S.blasts.splice(i, 1);
   for (let i = S.texts.length - 1; i >= 0; i--) if ((S.texts[i].t += dt) > 1.4) S.texts.splice(i, 1);
   S.shake *= Math.pow(.02, dt); S.flash = Math.max(0, S.flash - dt * .7);
-  for (const c of S.clouds) { c.x += (S.wind * 1.2 + 2) * c.v * dt; if (c.x > S.W + 90) c.x = -90; if (c.x < -90) c.x = S.W + 90; }
+  updateCamera(dt);
 
   if (S.phase === 'aim' && S.cur) {
     const p = S.cur;
@@ -303,7 +305,7 @@ function impact(p, tank, ground) {
     case 'airstrike': {
       const tx = clamp(p.x, 10, S.W - 10), dir = o.x < tx ? 1 : -1;
       for (let i = 0; i < 30; i++) S.timers.push({ t: i * .07, fn: () => addP('flare', tx + rnd(-1, 1), groundAt(tx) - 1, rnd(-6, 6) + S.wind, rnd(-40, -18), rnd(1, 1.8), rnd(2, 3.5)) });
-      S.timers.push({ t: .9, fn: () => { S.planes.push({ x: dir > 0 ? -70 : S.W + 70, y: 54, dir, tx, drops: [-55, -33, -11, 11, 33, 55].map(d => tx + d * dir), owner: o, w }); SFX.plane(); } });
+      S.timers.push({ t: .9, fn: () => { S.planes.push({ x: dir > 0 ? Math.max(-70, tx - 700) : Math.min(S.W + 70, tx + 700), y: groundAt(tx) - 210, dir, tx, drops: [-55, -33, -11, 11, 33, 55].map(d => tx + d * dir), owner: o, w }); SFX.plane(); } });
       SFX.thud(); break;
     }
   }
@@ -317,7 +319,7 @@ function nuke(x, y, w, o) {
   for (let i = 0; i < 90; i++) S.timers.push({ t: i * .028, fn: () => {
     const k = i / 90;
     addP('mush', x + rnd(-10, 10), y - k * 20, rnd(-8, 8), -rnd(60, 95), rnd(2.4, 3.6), rnd(12, 20));
-    if (k > .35) addP('mush', x + rnd(-1, 1) * (20 + k * 40), y - 135 - k * 35 + rnd(-12, 12), rnd(-22, 22), rnd(-14, 2), rnd(2.5, 4), rnd(16, 26));
+    if (k > .35) addP('mush', x + rnd(-1, 1) * (20 + k * 40), y - 150 - k * 40 + rnd(-12, 12), rnd(-22, 22), rnd(-14, 2), rnd(2.5, 4), rnd(16, 26));
   } });
   for (let i = 0; i < 60; i++) addP('smoke', x + rnd(-1, 1) * w.r, groundAt(clamp(x + rnd(-1, 1) * w.r, 0, S.W)), rnd(-120, 120), rnd(-30, 0), rnd(2, 4), rnd(8, 16));
 }
@@ -331,7 +333,7 @@ function updateFires(dt) {
     if (Math.random() < dt * 22) addP('fire', f.x + rnd(-1.5, 1.5), y - 1, rnd(-6, 6) + S.wind, rnd(-45, -15), rnd(.25, .6), rnd(2, 4.5));
     if (Math.random() < dt * 4) addP('smoke', f.x, y - 6, rnd(-4, 4) + S.wind * 2, rnd(-35, -15), rnd(.8, 1.6), rnd(2, 4));
     for (const t of S.players) if (t.alive && Math.abs(t.x - f.x) < 10 && Math.abs(t.y - y) < 12) { t.burn = (t.burn || 0) + 4.2 * dt; if (t.burn >= 3) { damage(t, t.burn, f.owner); t.burn = 0; } }
-    if ((f.life -= dt) <= 0) { S.fires.splice(i, 1); if (Math.random() < .3) S.scorch.push({ x: f.x, y, r: 7 }), S.terrainDirty = true; }
+    if ((f.life -= dt) <= 0) { S.fires.splice(i, 1); if (Math.random() < .3) S.scorch.push({ x: f.x, y, r: 7 }), markDirty(f.x - 9, f.x + 9); }
   }
   if (!S.fires.length) for (const t of S.players) if (t.burn > .5) { damage(t, t.burn, t.lastHitBy); t.burn = 0; } else t.burn = 0;
 }
@@ -346,7 +348,7 @@ function updatePlanes(dt) {
       pl.drops.shift();
       S.projectiles.push({ x: pl.x, y: pl.y + 4, vx: pl.dir * sp * .45, vy: 0, w: Object.assign({}, pl.w, { kind: 'he' }), owner: pl.owner, t: 1, trail: 0, noWind: true, bomb: true });
     }
-    if (pl.x < -120 || pl.x > S.W + 120) S.planes.splice(i, 1);
+    if (pl.x < -120 || pl.x > S.W + 120 || (!pl.drops.length && Math.abs(pl.x - pl.tx) > 520)) S.planes.splice(i, 1);
   }
 }
 
@@ -429,7 +431,7 @@ function endRound() {
 function simulate(p, angle, power, w) {
   const m = muzzlePos(p, angle), a = rad(angle), v = power * VEL_K, dt = 1 / 60;
   let x = m.x, y = m.y, vx = Math.cos(a) * v, vy = -Math.sin(a) * v;
-  for (let i = 0; i < 720; i++) {
+  for (let i = 0; i < 900; i++) {
     vy += GRAV * dt; vx += S.wind * WIND_K * dt; x += vx * dt; y += vy * dt;
     if (x < -60 || x > S.W + 60) return { x, y, out: true };
     if (i > 7) for (const t of S.players) { if (!t.alive) continue; const dx = (x - t.x) / 12, dy = (y - (t.y - 5)) / 6.5; if (dx * dx + dy * dy < 1) return { x, y, tank: t }; }
@@ -494,6 +496,3 @@ function buy(p, id) {
   p.money -= w.price; p.inv[id] = (p.inv[id] || 0) + w.qty; return true;
 }
 
-function layoutView() {
-  V.sc = V.cw / S.W; V.oy = V.ch - WORLD_H * V.sc;
-}

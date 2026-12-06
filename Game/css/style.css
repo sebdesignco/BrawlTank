@@ -48,7 +48,8 @@ b { font-weight: 700; letter-spacing: .04em; }
 #windL::after { right: 0; } #windR::after { left: 0; }
 #right { flex: 1; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 #money, .cash { font-size: 18px; color: var(--amber); }
-#btnPause { width: 32px; height: 28px; font-size: 13px; }
+#btnPause, #btnZoom { width: 32px; height: 28px; font-size: 13px; }
+#loading { background: #0c0d0a; z-index: 5; }
 #bottom { position: absolute; bottom: 0; left: 0; right: 0; padding: 7px calc(10px + var(--sr)) calc(6px + var(--sb)) calc(10px + var(--sl)); display: flex; align-items: center; gap: 8px; pointer-events: auto; border-width: 1px 0 0; }
 #bottom.locked { filter: saturate(.5) brightness(.75); pointer-events: none; }
 .grp { display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,.28); border: 1px solid rgba(0,0,0,.5); border-radius: 5px; padding: 4px; }
@@ -61,7 +62,7 @@ b { font-weight: 700; letter-spacing: .04em; }
 #wAmmo { margin-left: auto; font-style: normal; font-size: 18px; color: var(--amber); }
 #btnFire { height: 48px; padding: 4px 18px 0; font-size: 24px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); border-color: #300;
   background: repeating-linear-gradient(135deg, rgba(0,0,0,.13) 0 8px, transparent 8px 16px), linear-gradient(180deg, #ef5a48, var(--red) 50%, #8d2018); }
-#banner { position: absolute; top: calc(52px + var(--st)); left: 50%; transform: translateX(-50%); padding: 5px 22px 3px; font-size: 20px; font-weight: 700; letter-spacing: .14em; white-space: nowrap;
+#banner { position: absolute; top: calc(88px + var(--st)); left: 50%; transform: translateX(-50%); padding: 5px 22px 3px; font-size: 20px; font-weight: 700; letter-spacing: .14em; white-space: nowrap;
   background: rgba(15,17,12,.78); border: 1px solid #000; border-left: 5px solid var(--amber); opacity: 0; transition: opacity .35s; }
 #banner.on { opacity: 1; }
 

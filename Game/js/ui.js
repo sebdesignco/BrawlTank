@@ -48,19 +48,33 @@ const UI = {
       b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); this.held[k] = 0; this.nudge(k, 1); SFX.tick(); });
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
     });
-    // Zielen per Ziehen
-    cv.addEventListener('pointerdown', e => { if (this.human()) this.drag = { x: e.clientX, y: e.clientY, on: false }; });
+    // Zielen per Ziehen · Zwei-Finger-Zoom · Übersichtskarte antippen
+    const pts = new Map(); let mode = null, pinch = null;
+    const inMap = e => { const r = minimapRect(), x = e.clientX * V.dpr, y = e.clientY * V.dpr; return !S.demo && x > r.x - 8 && x < r.x + r.w + 8 && y > r.y - 6 && y < r.y + r.h + 10 ? r : null; };
+    const panMap = (e, r) => { CAM.focusX = clamp((e.clientX * V.dpr - r.x) / r.w * S.W, 0, S.W); };
+    cv.addEventListener('pointerdown', e => {
+      pts.set(e.pointerId, e);
+      if (pts.size === 2) { const [p1, p2] = [...pts.values()]; mode = 'pinch'; pinch = { d: Math.hypot(p1.clientX - p2.clientX, p1.clientY - p2.clientY), z: CAM.userZ }; this.drag = null; return; }
+      const r = inMap(e);
+      if (r) { mode = 'map'; panMap(e, r); }
+      else if (this.human()) { mode = 'aim'; this.drag = { x: e.clientX, y: e.clientY, on: false }; }
+    });
     cv.addEventListener('pointermove', e => {
-      const d = this.drag; if (!d || !this.human()) return;
+      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
+      if (mode === 'pinch' && pts.size >= 2) { const [p1, p2] = [...pts.values()]; CAM.userZ = clamp(pinch.z * Math.hypot(p1.clientX - p2.clientX, p1.clientY - p2.clientY) / pinch.d, zMin(), 1.8); return; }
+      if (mode === 'map') { panMap(e, minimapRect()); return; }
+      const d = this.drag; if (mode !== 'aim' || !d || !this.human()) return;
       if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
       d.on = true;
-      const p = S.cur, wx = e.clientX * V.dpr / V.sc, wy = (e.clientY * V.dpr - V.oy) / V.sc, pv = pivotWorld(p);
-      const a = Math.atan2(pv.y - wy, wx - pv.x) * 180 / Math.PI;
+      const p = S.cur, pv = pivotWorld(p), sx = (pv.x - CAM.left) * CAM.sc, sy = (pv.y - CAM.top) * CAM.sc, dx = e.clientX * V.dpr - sx, dy = sy - e.clientY * V.dpr;
+      const a = Math.atan2(dy, dx) * 180 / Math.PI;
       p.angle = clamp(a < -90 ? 180 : a < 0 ? 0 : a, 0, 180);
-      p.power = clamp(Math.hypot(wx - pv.x, wy - pv.y) / 1.7, 5, 100);
+      p.power = clamp(Math.hypot(dx, dy) / (V.ch * .48) * 100, 5, 100);
     });
-    const end = () => { this.drag = null; };
+    const end = e => { pts.delete(e.pointerId); if (!pts.size) { mode = null; this.drag = null; } };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('wheel', e => { CAM.userZ = clamp(CAM.userZ * (e.deltaY < 0 ? 1.1 : .9), zMin(), 1.8); e.preventDefault(); }, { passive: false });
+    tap('btnZoom', () => { CAM.userZ = CAM.userZ > zMin() * 1.25 ? zMin() : 1.3; if (S.cur) CAM.focusX = S.cur.x; });
     window.addEventListener('keydown', e => {            // Tastatur (Simulator / Desktop)
       const map = { ArrowLeft: 'angL', ArrowRight: 'angR', ArrowUp: 'pwU', ArrowDown: 'pwD', a: 'mvL', d: 'mvR' };
       if (e.target.tagName === 'INPUT') return;
@@ -69,7 +83,6 @@ const UI = {
     });
     window.addEventListener('keyup', e => { const map = { ArrowLeft: 'angL', ArrowRight: 'angR', ArrowUp: 'pwU', ArrowDown: 'pwD', a: 'mvL', d: 'mvR' }; if (map[e.key]) delete this.held[map[e.key]]; });
 
-    this.toMenu();
     let last = performance.now();
     const frame = t => {
       const dt = Math.min(.034, (t - last) / 1000); last = t;
@@ -77,7 +90,7 @@ const UI = {
       render(); this.sync();
       requestAnimationFrame(frame);
     };
-    requestAnimationFrame(frame);
+    loadAssets(f => { $('loadBar').style.width = Math.round(f * 100) + '%'; }).then(() => { $('loading').classList.add('hidden'); this.toMenu(); requestAnimationFrame(frame); });
   },
 
   human() { const p = S.cur; return !this.paused && !S.demo && p && !p.ai && S.phase === 'aim'; },
@@ -85,7 +98,8 @@ const UI = {
   resize() {
     V.dpr = Math.min(3, window.devicePixelRatio || 1);
     V.cw = cv.width = Math.round(window.innerWidth * V.dpr); V.ch = cv.height = Math.round(window.innerHeight * V.dpr);
-    if (S.h) { layoutView(); renderBackground(); S.terrainDirty = true; }
+    V.sc0 = V.ch / VIEW_H; V.hudT = 44 * V.dpr; V.hudB = 64 * V.dpr;
+    if (S.h) snapCamera();
   },
 
   show(id) {
@@ -117,7 +131,7 @@ const UI = {
     c.players.slice(0, c.count).forEach((p, i) => {
       const row = document.createElement('div'); row.className = 'prow';
       const chip = document.createElement('i'); chip.style.background = p.color;
-      const cn = document.createElement('canvas'); cn.width = 198; cn.height = 102; this.tankPreview(cn, p, i);
+      const cn = document.createElement('canvas'); cn.width = 198; cn.height = 102; drawTankPreview(cn, TANKS.find(t => t.id === p.model), p.color);
       const inp = document.createElement('input'); inp.value = p.name; inp.maxLength = 12; inp.autocapitalize = 'words'; inp.autocomplete = 'off'; inp.spellcheck = false;
       inp.oninput = () => p.name = inp.value;
       const tk = document.createElement('button'); tk.className = 'btn tk'; const model = TANKS.find(t => t.id === p.model); tk.textContent = model.name.toUpperCase();
@@ -127,18 +141,11 @@ const UI = {
       row.append(chip, cn, inp, tk, ty); list.appendChild(row);
     });
   },
-  tankPreview(cn, p, i) {
-    const x = cn.getContext('2d'), m = TANKS.find(t => t.id === p.model), s = cn.width / 50;
-    x.setTransform(s, 0, 0, s, 0, 0); x.translate(22, 23);
-    const pl = pivotLocal(m); x.save(); x.translate(pl.x, pl.y); x.rotate(-.2); drawBarrel(x, m, p.color, 0); x.restore();
-    drawTankBody(x, m, p.color, i);
-  },
   startMatch() {
     const c = this.cfg;
     try { localStorage.setItem('brawltank.cfg', JSON.stringify(c)); } catch (e) { }
-    Object.keys(spriteCache).forEach(k => delete spriteCache[k]);
     S.themeSeed = (Math.random() * 5) | 0;
-    this.show(null); $('hud').classList.remove('hidden');
+    this.show(null); $('hud').classList.remove('hidden'); CAM.userZ = 1.3;
     newMatch({ rounds: c.rounds, wind: c.wind, money: c.money, theme: c.theme,
       players: c.players.slice(0, c.count).map((p, i) => ({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), ai: p.ai, color: p.color, model: p.model })) });
   },
@@ -192,6 +199,7 @@ const UI = {
     this.set('fuelTxt', String(Math.floor(p.inv.fuel || 0)));
     const wd = WEAPONS[p.weapon]; this.set('wName', wd.name.toUpperCase()); this.set('wAmmo', wd.qty === Infinity ? '∞' : '×' + ammo(p, wd.id));
     if (this.last.wicon !== p.weapon) { this.last.wicon = p.weapon; drawIcon($('wIcon'), p.weapon); }
+    const tb = $('top').offsetHeight, bb = $('bottom').offsetHeight; if (tb) { V.hudT = tb * V.dpr; V.hudB = bb * V.dpr; }
     const locked = !(S.phase === 'aim' && !p.ai);
     if (this.last.locked !== locked) { this.last.locked = locked; $('bottom').classList.toggle('locked', locked); }
   },

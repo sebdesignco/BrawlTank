@@ -7,13 +7,14 @@ zerstörbares Gelände, Wind, Sold und Depot zwischen den Runden. Entwickelt fü
 
 | Pfad | Zweck |
 | --- | --- |
-| `Game/` | Das komplette Spiel (Canvas + JavaScript, keine externen Assets – alle Sprites, Effekte und Sounds werden prozedural erzeugt) |
+| `Game/` | Das komplette Spiel (Canvas + JavaScript). Sprites, Panoramen und Texturen in `Game/assets/` wurden mit Magnific erzeugt; Effekte und Sounds entstehen im Code |
+| `tools/process_assets.py` | Bereitet die Magnific-Rohbilder auf (freistellen, Rohr vom Turm trennen, Texturen kachelbar machen, `Game/js/sprites.js` schreiben) |
 | `ios/` | Xcode-Projekt: SwiftUI-App mit `WKWebView`, Querformat, Haptik-Bridge, App-Icon |
 
 ## Starten
 
 - **iPhone / Simulator:** `ios/BrawlTank.xcodeproj` in Xcode öffnen, unter *Signing & Capabilities* das eigene Team wählen, auf ein iPhone 15 Pro ausführen.
-- **Browser:** `Game/index.html` öffnen (Pfeiltasten = Winkel/Ladung, A/D = fahren, Leertaste = Feuer).
+- **Browser:** `Game/index.html` öffnen (Pfeiltasten = Winkel/Ladung, A/D = fahren, Leertaste = Feuer, Mausrad = Zoom).
 
 ## Spielinhalte
 

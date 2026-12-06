@@ -1,10 +1,11 @@
 'use strict';
 /* ===== BrawlTank – Stammdaten ===== */
-const WORLD_H = 320;      // Welt-Höhe in Einheiten
-const FLOOR = 262;        // Grundgestein (darunter liegt die Bedienleiste)
+const WORLD_H = 600;      // Welt-Höhe in Einheiten
+const VIEW_H = 320;       // sichtbare Höhe bei Zoom 1
+const FLOOR = 560;        // Grundgestein (darunter liegt die Bedienleiste)
 const GRAV = 170;
-const WIND_K = 5;         // Beschleunigung pro Wind-Einheit
-const VEL_K = 4.1;        // Mündungsgeschwindigkeit pro Ladungs-Punkt
+const WIND_K = 4;         // Beschleunigung pro Wind-Einheit
+const VEL_K = 5.6;        // Mündungsgeschwindigkeit pro Ladungs-Punkt
 
 const COLORS = [
   { id: 'rot', name: 'Rot', hex: '#c8372d' },
@@ -39,7 +40,7 @@ const WEAPON_LIST = [
   { id: 'cluster', name: 'Streubombe', desc: 'Zerlegt sich am Scheitelpunkt.', price: 1800, qty: 2, kind: 'cluster', r: 15, dmg: 24 },
   { id: 'v2', name: 'V2-Rakete', desc: 'Schwerer Gefechtskopf.', price: 2500, qty: 1, kind: 'he', r: 50, dmg: 90, rocket: true, big: true },
   { id: 'airstrike', name: 'Luftschlag', desc: 'Rauchmarkierung ruft Jagdbomber.', price: 3000, qty: 1, kind: 'airstrike', r: 20, dmg: 34 },
-  { id: 'tsar', name: 'Zar-Bombe', desc: 'AN602. Geh in Deckung.', price: 9000, qty: 1, kind: 'tsar', r: 92, dmg: 220, big: true },
+  { id: 'tsar', name: 'Zar-Bombe', desc: 'AN602. Geh in Deckung.', price: 9000, qty: 1, kind: 'tsar', r: 120, dmg: 220, big: true },
   { id: 'dirt', name: 'Erdwall', desc: 'Schüttet Deckung auf.', price: 400, qty: 3, kind: 'dirt', r: 30, dmg: 0 },
   { id: 'repair', name: 'Feldreparatur', desc: '+40 Panzerung. Kostet keinen Zug.', price: 900, qty: 1, kind: 'item' },
   { id: 'shield', name: 'Reaktivpanzerung', desc: 'Schluckt 60 Schaden. Kostet keinen Zug.', price: 1200, qty: 1, kind: 'item' },
@@ -50,16 +51,16 @@ const WEAPONS = {};
 WEAPON_LIST.forEach(w => WEAPONS[w.id] = w);
 
 const THEMES = [
-  { id: 'steppe', name: 'Steppe', sky: ['#5f7f96', '#9fb3b0', '#d9cfa9'], sun: { x: .72, y: 70, r: 16, c: '#fff3c9' }, far: ['#7d8f86', '#5f7164'], cloud: '#eef0e6',
-    soil: ['#6b5a3a', '#4f3f29', '#2e2419'], top: '#7a6a43', grass: '#5f7a34', grassHi: '#8fa64e', props: ['pine', 'pine', 'hedgehog', 'wire', 'pole'], rough: 1 },
-  { id: 'winter', name: 'Winter', sky: ['#7d8b99', '#b5bfc6', '#e3e6e4'], sun: { x: .3, y: 60, r: 12, c: '#ffffff' }, far: ['#a9b4bb', '#8794a0'], cloud: '#f5f7f8',
+  { id: 'steppe', name: 'Steppe', soilTex: 'earth', horizon: 470, sky: ['#5f7f96', '#9fb3b0', '#d9cfa9'], sun: { x: .72, y: 70, r: 16, c: '#fff3c9' }, far: ['#7d8f86', '#5f7164'], cloud: '#eef0e6',
+    soil: ['#8a6e45', '#4f3f29', '#2e2419'], top: '#7a6a43', grass: '#5f7a34', grassHi: '#8fa64e', props: ['pine', 'pine', 'hedgehog', 'wire', 'pole'], rough: 1 },
+  { id: 'winter', name: 'Winter', soilTex: 'frozen', horizon: 470, sky: ['#7d8b99', '#b5bfc6', '#e3e6e4'], sun: { x: .3, y: 60, r: 12, c: '#ffffff' }, far: ['#a9b4bb', '#8794a0'], cloud: '#f5f7f8',
     soil: ['#6a6259', '#48423c', '#292623'], top: '#8c8f8f', grass: '#e9eef0', grassHi: '#ffffff', props: ['bare', 'bare', 'hedgehog', 'wire', 'pole'], rough: .9, snow: true },
-  { id: 'desert', name: 'Wüste', sky: ['#4f86b5', '#c7c9a8', '#f0d59a'], sun: { x: .55, y: 48, r: 18, c: '#fffbe0' }, far: ['#c9a873', '#a8824f'], cloud: '#fbf3dc',
+  { id: 'desert', name: 'Wüste', soilTex: 'sand', horizon: 470, tint: .1, sky: ['#4f86b5', '#c7c9a8', '#f0d59a'], sun: { x: .55, y: 48, r: 18, c: '#fffbe0' }, far: ['#c9a873', '#a8824f'], cloud: '#fbf3dc',
     soil: ['#c59b58', '#9a7340', '#5a4124'], top: '#d9b36c', grass: '#e2c583', grassHi: '#f5e0a8', props: ['palm', 'rock', 'hedgehog', 'wire', 'rock'], rough: .7 },
-  { id: 'night', name: 'Nachtgefecht', sky: ['#070b18', '#111c33', '#2a3550'], moon: { x: .78, y: 55, r: 11 }, far: ['#1a2438', '#111a2a'], cloud: '#3a4664',
-    soil: ['#3a3a33', '#28281f', '#141410'], top: '#444638', grass: '#33452a', grassHi: '#55703f', props: ['pine', 'hedgehog', 'wire', 'pole', 'hedgehog'], rough: 1, night: true, skyline: true },
-  { id: 'city', name: 'Trümmerstadt', sky: ['#3b3d4f', '#a2705a', '#f0b56a'], sun: { x: .4, y: 150, r: 22, c: '#ffd9a0' }, far: ['#6b5049', '#3f3033'], cloud: '#d9a98a',
-    soil: ['#5e554c', '#403a34', '#221f1c'], top: '#6f665b', grass: '#575248', grassHi: '#8a8273', props: ['ruin', 'ruin', 'hedgehog', 'wire', 'pole'], rough: 1.1, skyline: true },
+  { id: 'night', name: 'Nachtgefecht', soilTex: 'earth', horizon: 470, sky: ['#070b18', '#111c33', '#2a3550'], moon: { x: .78, y: 55, r: 11 }, far: ['#1a2438', '#111a2a'], cloud: '#3a4664',
+    soil: ['#3a3a33', '#28281f', '#141410'], top: '#444638', grass: '#2a3a26', grassHi: '#4d6a44', props: ['pine', 'hedgehog', 'wire', 'pole', 'hedgehog'], rough: 1, night: true, skyline: true },
+  { id: 'city', name: 'Trümmerstadt', soilTex: 'rubble', horizon: 470, sky: ['#3b3d4f', '#a2705a', '#f0b56a'], sun: { x: .4, y: 150, r: 22, c: '#ffd9a0' }, far: ['#6b5049', '#3f3033'], cloud: '#d9a98a',
+    soil: ['#5e554c', '#403a34', '#221f1c'], top: '#6f665b', grass: '#4a4640', grassHi: '#8a8273', props: ['ruin', 'ruin', 'hedgehog', 'wire', 'pole'], rough: 1.1, skyline: true },
 ];
 
 const AI_NAMES = ['Eisenfaust', 'Wüstenfuchs', 'Stahlwolf', 'Donnerkeil', 'Bulldogge', 'Nordwind', 'Feldmarschall', 'Hammer'];

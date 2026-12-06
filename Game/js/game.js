@@ -24,7 +24,7 @@ function newMatch(cfg, defer) {
   S.cfg = cfg; S.demo = !!cfg.demo; S.round = 0; S.rounds = cfg.rounds;
   S.players = cfg.players.map((p, i) => ({
     id: i, name: p.name, por: p.por === undefined ? i % 8 : p.por, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
-    money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: {},
+    money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: { fuel: 50 },
   }));
   if (S.demo) S.players.forEach(p => Object.assign(p.inv, { he88: 9, katjuscha: 3, napalm: 3, cluster: 3, v2: 2, airstrike: 2, roller: 3, bunker: 3, hail: 2 }));
   if (defer) {                                              // erst ins Depot, dann die erste Runde
@@ -35,7 +35,7 @@ function newMatch(cfg, defer) {
 }
 
 /* Arsenal „Alles“: jede Runde volle Munition, Abwehr bleibt knapp – sonst wird niemand mehr zerstört */
-function stockAll() { S.players.forEach(p => WEAPON_LIST.forEach(w => { if (w.price > 0) p.inv[w.id] = w.id === 'fuel' ? 200 : w.kind === 'item' || w.kind === 'passive' || w.kind === 'toggle' ? 2 : 99; })); }
+function stockAll() { S.players.forEach(p => WEAPON_LIST.forEach(w => { if (w.price > 0) p.inv[w.id] = w.id === 'fuel' ? 200 : w.id === 'auto' ? 0 : w.kind === 'item' || w.kind === 'passive' || w.kind === 'toggle' ? 2 : 99; })); }
 
 /* Geländegenerator: Mittelpunktverschiebung + Landschaftstyp – schroffe Silhouetten mit großem Höhenunterschied */
 const LANDFORMS = ['berge', 'berge', 'huegel', 'tafel', 'schlucht', 'gipfel', 'hang'];
@@ -270,9 +270,10 @@ function explode(x, y, r, dmg, owner, opt = {}) {
   }
 }
 
-function damage(t, amt, owner) {
+function damage(t, amt, owner, pierce) {
   if (!t.alive || t.dying) return;
   amt = Math.round(amt); if (amt <= 0) return;
+  if (t.shield > 0 && pierce) { t.shield = 0; floatText(t.x, t.y - 34, 'PANZERUNG ZERSTÖRT', '#ffd45c'); }
   if (t.shield > 0) {                                       // Panzerung schluckt einen festen Anteil jedes Treffers, bis sie verbraucht ist
     const a = Math.min(amt * t.shFrac, t.shield); t.shield -= a; amt = Math.round(amt - a);
     if (t.shield < 20) { t.shield = 0; floatText(t.x, t.y - 34, 'PANZERUNG ZERSTÖRT', '#ffd45c'); }
@@ -489,7 +490,7 @@ function growBlast(bl) {
   for (const t of S.players) {
     if (!t.alive || bl.hit.has(t) || t === bl.immune) continue;
     const d = tankDist(t, cx, cy), reach = 1.02 * bl.r;        // Volltreffer zerstört, sonst fällt der Schaden linear bis zum Rand des Feuerballs
-    if (d < reach && d <= r) { bl.hit.add(t); if (bl.dmg > 0) damage(t, 100 * (1 - d / reach) * bl.scale, bl.owner); }
+    if (d < reach && d <= r) { bl.hit.add(t); if (bl.dmg > 0) damage(t, 100 * (1 - d / reach) * bl.scale, bl.owner, bl.nuke); }
   }
 }
 

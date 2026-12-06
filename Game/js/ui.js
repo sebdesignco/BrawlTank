@@ -13,7 +13,7 @@ const UI = {
   },
 
   init() {
-    cv = $('cv'); ctx = cv.getContext('2d');
+    cv = $('cv'); ctx = cv.getContext('2d'); $('ver').textContent = $('loadVer').textContent = 'Version ' + VERSION;
     try { this.cfg = JSON.parse(localStorage.getItem('brawltank.cfg')); SFX.on = localStorage.getItem('brawltank.sound') !== '0'; } catch (e) { }
     if (!this.cfg || !this.cfg.players || this.cfg.players.length !== COLORS.length) this.cfg = this.defaults();
     this.resize(); window.addEventListener('resize', () => this.resize());
@@ -42,7 +42,12 @@ const UI = {
     tap('rNext', () => this.afterResult());
     const snd = () => { SFX.on = !SFX.on; try { localStorage.setItem('brawltank.sound', SFX.on ? '1' : '0'); } catch (e) { } this.syncSound(); };
     tap('mSound', snd); tap('pSound', snd); this.syncSound();
-    $('btnFire').addEventListener('click', () => { const p = S.cur; if (p && !p.ai && S.phase === 'aim' && !this.paused) fire(p); });
+    // Feuerknopf: kurz tippen = Schuss mit eingestellter Ladung; gedrückt halten = Ladung pendelt, Loslassen feuert
+    const fb = $('btnFire'), canFire = () => { const p = S.cur; return p && !p.ai && S.phase === 'aim' && !this.paused ? p : null; };
+    this.fireNow = () => { const p = canFire(); if (p) fire(p); };
+    fb.addEventListener('pointerdown', e => { e.preventDefault(); if (canFire()) { this.charge = { t: 0, dir: 1 }; fb.classList.add('down'); try { fb.setPointerCapture(e.pointerId); } catch (x) { } } });
+    fb.addEventListener('pointerup', () => { if (this.charge) { this.charge = null; fb.classList.remove('down', 'charging'); this.fireNow(); } });
+    fb.addEventListener('pointercancel', () => { this.charge = null; fb.classList.remove('down', 'charging'); });
     tap('oTheme', () => { const ids = ['random', ...THEMES.map(t => t.id)]; this.cfg.theme = ids[(ids.indexOf(this.cfg.theme) + 1) % ids.length]; this.renderSetup(); });
 
     // Halte-Tasten
@@ -61,7 +66,7 @@ const UI = {
       if (pts.size === 2 && !TABLET) { const [p1, p2] = [...pts.values()]; mode = 'pinch'; pinch = { d: Math.hypot(p1.clientX - p2.clientX, p1.clientY - p2.clientY), z: CAM.userZ }; this.drag = null; return; }
       const r = inMap(e);
       if (r) { mode = 'map'; panMap(e, r); }
-      else if (this.human()) { mode = 'aim'; this.drag = { x: e.clientX, y: e.clientY, on: false }; }
+      else if (this.human() && e.pointerType === 'mouse') { mode = 'aim'; this.drag = { x: e.clientX, y: e.clientY, on: false }; }   // Zielen per Ziehen nur mit der Maus – auf dem Touchscreen über die Tasten
     });
     cv.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
@@ -84,7 +89,7 @@ const UI = {
       const map = { ArrowLeft: 'angL', ArrowRight: 'angR', ArrowUp: 'pwU', ArrowDown: 'pwD', a: 'mvL', d: 'mvR' };
       if (e.target.tagName === 'INPUT') return;
       if (map[e.key]) { if (!(map[e.key] in this.held)) { this.held[map[e.key]] = 0; this.nudge(map[e.key], 1); } e.preventDefault(); }
-      if (e.key === ' ') { $('btnFire').click(); e.preventDefault(); }
+      if (e.key === ' ') { this.fireNow(); e.preventDefault(); }
     });
     window.addEventListener('keyup', e => { const map = { ArrowLeft: 'angL', ArrowRight: 'angR', ArrowUp: 'pwU', ArrowDown: 'pwD', a: 'mvL', d: 'mvR' }; if (map[e.key]) delete this.held[map[e.key]]; });
 
@@ -149,13 +154,16 @@ const UI = {
       if (p.por === undefined) p.por = (i + 7) % 8;
       const po = document.createElement('img'); po.className = 'por'; po.src = `assets/por_${p.por}.jpg`; po.alt = ''; po.onclick = () => { SFX.click(); p.por = (p.por + 1) % 8; this.renderSetup(); };
       const cn = document.createElement('canvas'); cn.width = 198; cn.height = 102; drawTankPreview(cn, TANKS.find(t => t.id === p.model), p.color);
+      const sw = document.createElement('button'); sw.className = 'swatch'; sw.style.background = p.color; sw.setAttribute('aria-label', 'Farbe wechseln');
+      const nextColor = () => { SFX.click(); const used = c.players.slice(0, c.count).filter(q => q !== p).map(q => q.color.toLowerCase()); let k = PALETTE.indexOf(p.color.toLowerCase()); for (let n = 0; n < PALETTE.length; n++) { k = (k + 1) % PALETTE.length; if (!used.includes(PALETTE[k])) break; } p.color = PALETTE[k]; this.renderSetup(); };
+      sw.onclick = nextColor; cn.onclick = nextColor;
       const inp = document.createElement('input'); inp.value = p.name; inp.maxLength = 12; inp.autocapitalize = 'words'; inp.autocomplete = 'off'; inp.spellcheck = false;
       inp.oninput = () => p.name = inp.value;
       const tk = document.createElement('button'); tk.className = 'btn tk'; const model = TANKS.find(t => t.id === p.model); tk.textContent = model.name.toUpperCase();
       tk.onclick = () => { SFX.click(); p.model = TANKS[(TANKS.indexOf(model) + 1) % TANKS.length].id; this.renderSetup(); };
       const ty = document.createElement('button'); ty.className = 'btn ty'; ty.textContent = AI_LEVELS[p.ai].toUpperCase();
       ty.onclick = () => { SFX.click(); p.ai = (p.ai + 1) % 4; this.renderSetup(); };
-      po.style.borderColor = p.color; row.append(po, cn, inp, tk, ty); list.appendChild(row);
+      po.style.borderColor = p.color; row.append(po, sw, cn, inp, tk, ty); list.appendChild(row);
     });
   },
   startMatch() {
@@ -190,7 +198,13 @@ const UI = {
     else if (k === 'pwD') p.power = clamp(Math.round(p.power) - n, 5, 100);
   },
   tickHeld(dt) {
-    const p = S.cur; if (!this.human()) return;
+    const p = S.cur; if (!this.human()) { this.charge = null; return; }
+    const c = this.charge;
+    if (c && (c.t += dt) > .28) {
+      if (!c.on) { c.on = true; $('btnFire').classList.add('charging'); }
+      const mx = maxPower(p); p.power += c.dir * 55 * dt;
+      if (p.power >= mx) { p.power = mx; c.dir = -1; } else if (p.power <= 5) { p.power = 5; c.dir = 1; }
+    }
     for (const k in this.held) {
       const t = (this.held[k] += dt);
       if (k === 'mvL' || k === 'mvR') { moveTank(p, k === 'mvL' ? -1 : 1, dt); continue; }

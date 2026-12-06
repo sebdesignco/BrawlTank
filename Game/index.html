@@ -34,7 +34,7 @@
   </div>
 </div>
 
-<div id="loading" class="screen"><div class="logo"><div class="l1">BRAWL<span>TANK</span></div></div><div class="bar" style="width:240px;margin-top:18px"><span id="loadBar" style="width:0"></span></div></div>
+<div id="loading" class="screen"><div class="logo"><div class="l1">BRAWL<span>TANK</span></div></div><div class="bar" style="width:240px;margin-top:18px"><span id="loadBar" style="width:0"></span></div><div id="loadVer"></div></div>
 
 <div id="rotate"><div class="ph"></div><b>GERÄT DREHEN</b><small>BrawlTank wird im Querformat gespielt</small></div>
 
@@ -46,7 +46,7 @@
     <button class="btn big" id="mHelp">FELDHANDBUCH</button>
     <button class="btn big" id="mSound">TON: AN</button>
   </div>
-  <div class="foot">Artillerie für 2–6 Kommandanten · ein Gerät</div>
+  <div class="foot">Artillerie für 2–6 Kommandanten · ein Gerät · <span id="ver"></span></div>
 </div>
 
 <!-- Aufstellung -->
@@ -96,7 +96,7 @@
   <div class="sheet"><header><h2>FELDHANDBUCH</h2><button class="btn" id="hClose">SCHLIESSEN</button></header>
     <div class="helpBody">
       <p><b>Ziel.</b> Reihum feuert jeder Kommandant einen Schuss. Wer als Letzter fährt, gewinnt die Runde. Geld gibt es nur für Treffer und Abschüsse: 100 Sold je Schadenspunkt, dazu ein Kopfgeld von 10.000 bis 30.000 je nach Stärke der KI und 40.000 für einen menschlichen Gegner. Wer sich selbst zerstört, zahlt 10.000. Der höchste Verdienst nach allen Runden gewinnt das Gefecht.</p>
-      <p><b>Zielen.</b> Finger über das Schlachtfeld ziehen: Richtung = Rohrwinkel, Abstand zum Panzer = Treibladung. Feinjustierung über <i>↺ ↻</i> und <i>− +</i> (gedrückt halten). Die Punkte zeigen nur den Anfang der Flugbahn – Wind und Schwerkraft erledigen den Rest.</p>
+      <p><b>Zielen.</b> Rohrwinkel und Treibladung über <i>↺ ↻</i> und <i>− +</i> (gedrückt halten). Den runden Feuerknopf kurz tippen feuert sofort; gedrückt halten lässt die Ladung auf- und abpendeln, Loslassen feuert. Die Punkte zeigen nur den Anfang der Flugbahn – Wind und Schwerkraft erledigen den Rest.</p>
       <p class="tabOnly"><b>Überblick.</b> Auf dem iPad liegt das gesamte Schlachtfeld fest im Bild – kein Zoomen, kein Scrollen. Fliegt ein Geschoss über den Bildrand, zeigt ein Pfeil oben seine Position und Höhe. Die Leiste unter der Kopfzeile zeigt alle Kommandanten mit Panzerung.</p>
       <p class="phoneOnly"><b>Überblick.</b> Das Schlachtfeld ist mehrere Bildschirme breit. Mit zwei Fingern zoomen, über <i>⤢</i> zwischen Nah- und Gesamtansicht wechseln, auf der Übersichtskarte oben tippen oder ziehen, um die Kamera zu verschieben. Im Flug folgt die Kamera dem Geschoss.</p>
       <p><b>Wind.</b> Die Anzeige oben zeigt Richtung und Stärke. Er wechselt mit jedem Zug.</p>

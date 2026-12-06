@@ -45,9 +45,9 @@ const UI = {
     // Feuerknopf: kurz tippen = Schuss mit eingestellter Ladung; gedrückt halten = Ladung pendelt, Loslassen feuert
     const fb = $('btnFire'), canFire = () => { const p = S.cur; return p && !p.ai && S.phase === 'aim' && !this.paused ? p : null; };
     this.fireNow = () => { const p = canFire(); if (p) fire(p); };
-    fb.addEventListener('pointerdown', e => { e.preventDefault(); if (canFire()) { this.charge = { t: 0, dir: 1 }; fb.classList.add('down'); try { fb.setPointerCapture(e.pointerId); } catch (x) { } } });
-    fb.addEventListener('pointerup', () => { if (this.charge) { this.charge = null; fb.classList.remove('down', 'charging'); this.fireNow(); } });
-    fb.addEventListener('pointercancel', () => { this.charge = null; fb.classList.remove('down', 'charging'); });
+    fb.addEventListener('pointerdown', e => { e.preventDefault(); if (canFire()) fb.classList.add('down'); });
+    fb.addEventListener('pointerup', () => { if (fb.classList.contains('down')) { fb.classList.remove('down'); this.fireNow(); } });
+    for (const ev of ['pointercancel', 'pointerleave']) fb.addEventListener(ev, () => fb.classList.remove('down'));
     tap('oTheme', () => { const ids = ['random', ...THEMES.map(t => t.id)]; this.cfg.theme = ids[(ids.indexOf(this.cfg.theme) + 1) % ids.length]; this.renderSetup(); });
 
     // Halte-Tasten
@@ -198,13 +198,7 @@ const UI = {
     else if (k === 'pwD') p.power = clamp(Math.round(p.power) - n, 5, 100);
   },
   tickHeld(dt) {
-    const p = S.cur; if (!this.human()) { this.charge = null; return; }
-    const c = this.charge;
-    if (c && (c.t += dt) > .28) {
-      if (!c.on) { c.on = true; $('btnFire').classList.add('charging'); }
-      const mx = maxPower(p); p.power += c.dir * 55 * dt;
-      if (p.power >= mx) { p.power = mx; c.dir = -1; } else if (p.power <= 5) { p.power = 5; c.dir = 1; }
-    }
+    const p = S.cur; if (!this.human()) return;
     for (const k in this.held) {
       const t = (this.held[k] += dt);
       if (k === 'mvL' || k === 'mvR') { moveTank(p, k === 'mvL' ? -1 : 1, dt); continue; }

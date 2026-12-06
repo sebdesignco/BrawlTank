@@ -22,9 +22,12 @@ const SFX = {
   buf: {}, last: {}, loops: {}, want: null, cur: null,
   FILES: ['shot1', 'shot2', 'rocket', 'fly_shell', 'fly_heavy', 'fly_rocket', 'fly_missile', 'fly_bomb', 'fly_tumble', 'fly_light', 'boom_s1', 'boom_s2', 'boom_l1', 'boom_l2', 'nuke', 'burn', 'plane', 'drive', 'clang', 'wreck', 'laser', 'thud', 'win', 'mus_menu', 'mus_battle', 'mus_shop', 'mus_victory',
     'ui_click', 'ui_buy', 'ui_deny', 'ui_turn', 'aim', 'crank', 'roll', 'hop', 'split', 'dig', 'dirt', 'slide', 'chute', 'repair', 'armor', 'drone', 'dronegun', 'fire', 'wind', 'start', 'dozer',
+    'rain', 'thunder', 'birds', 'treefall', 'collapse', 'crate', 'pickup', 'gust',
     'amb_steppe', 'amb_cold', 'amb_desert', 'amb_night', 'amb_city', 'amb_jungle', 'amb_coast'],
   load() {
-    for (const n of this.FILES) fetch('assets/snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no)))
+    const VK = { fire: 5, hit: 2, kill: 2, miss: 2, die: 3 }, files = this.FILES.slice();
+    for (let v = 0; v < 3; v++) for (const k in VK) for (let i = 0; i < VK[k]; i++) files.push('v' + v + '_' + k + i);
+    for (const n of files) fetch('assets/snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no)))
       .then(b => { this.buf[n] = b; if (n === 'mus_' + this.want) this.music(this.want); }).catch(() => { });
   },
   play(n, vol = 1, rate = 1, delay = 0) {
@@ -55,6 +58,13 @@ const SFX = {
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = .05; s.loopEnd = b.duration - .12;
     g.gain.value = 0; g.gain.setTargetAtTime({ menu: .5, battle: .28, shop: .4, victory: .5 }[name] || .4, t, .5); s.connect(g); g.connect(this.mus); s.start(); this.cur = { s, g, name };
   },
+  /* Funkspruch des Kommandanten: eine von drei Stimmen je nach Porträt, nie zwei Sprüche übereinander */
+  voice(p, kind, delay = 0, i) {
+    if (!this.ok() || !p) return;
+    const t = this.ctx.currentTime + delay; if (t - (this.voiceT || -9) < 1.2) return;
+    const n = { fire: 5, hit: 2, kill: 2, miss: 2, die: 3 }[kind], k = 'v' + ((p.por | 0) % 3) + '_' + kind + (i === undefined ? (Math.random() * n) | 0 : i);
+    if (this.play(k, .85, 1, delay)) this.voiceT = t;
+  },
   AMB: ['amb_steppe', 'amb_cold', 'amb_desert', 'amb_night', 'amb_city', 'amb_jungle', 'amb_coast'],
   uiPlay(n, vol) { this.ui = 1; const r = this.play(n, vol); this.ui = 0; return r; },
   FLY: ['fly_shell', 'fly_heavy', 'fly_rocket', 'fly_missile', 'fly_bomb', 'fly_tumble', 'fly_light'],
@@ -80,6 +90,7 @@ const SFX = {
     this.loop('drone', live && S.players.some(t => t.alive && t.drone && t.drone.hunt), .5);
     this.loop('fire', live && (S.liqOn || S.fires.length > 0), .45);
     this.loop('wind', live && Math.abs(S.wind) >= 2, clamp(Math.abs(S.wind) / 10, .15, 1) * .45);
+    this.loop('rain', live && typeof X !== 'undefined' && X.raining(), typeof X !== 'undefined' && X.wx.type === 'storm' ? .5 : .36);
     const amb = live && S.theme ? 'amb_' + ({ winter: 'cold', alps: 'cold' }[S.theme.id] || S.theme.id) : null;
     for (const n of this.AMB) this.loop(n, n === amb, .32);
     this.loop('drive', live && performance.now() - (this.driveT || 0) < 140, .6);

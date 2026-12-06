@@ -9,11 +9,13 @@
 <meta name="apple-mobile-web-app-title" content="BrawlTank">
 <meta name="theme-color" content="#0c0d0a">
 <link rel="apple-touch-icon" href="assets/touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>BrawlTank: Multiplayer</title>
 <script>
 /* Versionsstand dieser Seite. Beim Start wird version.txt ohne Zwischenspeicher geholt: steht dort etwas Neueres,
    lädt die Seite unter neuer Adresse frisch; Stil und Skripte hängen den Stand an, damit kein alter Stand aus dem Cache kommt. */
-window.BUILD = '2.0 · 06.12.2026';
+window.BUILD = '2.2 · 06.12.2026';
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () { });
 document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURIComponent(BUILD) + '">');
 </script>
 </head>
@@ -26,15 +28,15 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
     <div id="who"><i id="whoChip"></i><img id="whoPor" class="por" alt=""><div class="col"><b id="whoName"></b><small id="whoTank"></small></div>
       <div class="col"><div id="hpBar" class="bar"><span></span></div><small id="hpTxt"></small></div></div>
     <div id="mid"><small id="roundTxt"></small><div id="wind"><span id="windL"></span><b id="windTxt"></b><span id="windR"></span></div></div>
-    <div id="right"><b id="money"></b><button id="btnSpeed" class="btn sq" aria-label="Zeitraffer">1×</button><button id="btnZoom" class="btn sq">⤢</button><button id="btnPause" class="btn sq">II</button></div>
+    <div id="right"><b id="money"></b><button id="btnSpeed" class="btn sq" aria-label="Zeitraffer">1×</button><button id="btnZoom" class="btn sq" aria-label="Ansicht wechseln">⤢</button><button id="btnPause" class="btn sq" aria-label="Pause">II</button></div>
   </div>
   <div id="roster"></div>
-  <div id="banner"></div>
+  <div id="banner" role="status" aria-live="polite"></div>
   <div id="bottom" class="panel">
-    <div class="grp"><button class="btn sq" data-hold="mvL">◀</button><div class="ro"><small>DIESEL</small><b id="fuelTxt"></b></div><button class="btn sq" data-hold="mvR">▶</button></div>
-    <div class="grp"><button class="btn sq" data-hold="angL">↺</button><div class="ro"><small>WINKEL</small><b id="angTxt"></b></div><button class="btn sq" data-hold="angR">↻</button></div>
-    <div class="grp"><button class="btn sq" data-hold="pwD">−</button><div class="ro"><small id="pwLbl">LADUNG</small><b id="pwTxt"></b><div id="pwBar" class="bar"><span></span></div></div><button class="btn sq" data-hold="pwU">+</button></div>
-    <button id="btnWeapon" class="btn"><canvas id="wIcon" width="96" height="96"></canvas><div class="col"><small>MUNITION</small><b id="wName"></b></div><em id="wAmmo"></em></button>
+    <div class="grp"><button class="btn sq" data-hold="mvL" aria-label="Nach links fahren">◀</button><div class="ro"><small>DIESEL</small><b id="fuelTxt"></b></div><button class="btn sq" data-hold="mvR" aria-label="Nach rechts fahren">▶</button></div>
+    <div class="grp"><button class="btn sq" data-hold="angL" aria-label="Rohr nach links">↺</button><div class="ro"><small>WINKEL</small><b id="angTxt"></b></div><button class="btn sq" data-hold="angR" aria-label="Rohr nach rechts">↻</button></div>
+    <div class="grp"><button class="btn sq" data-hold="pwD" aria-label="Ladung verringern">−</button><div class="ro"><small id="pwLbl">LADUNG</small><b id="pwTxt"></b><div id="pwBar" class="bar"><span></span></div></div><button class="btn sq" data-hold="pwU" aria-label="Ladung erhöhen">+</button></div>
+    <button id="btnWeapon" class="btn" aria-label="Munition wählen"><canvas id="wIcon" width="96" height="96"></canvas><div class="col"><small>MUNITION</small><b id="wName"></b></div><em id="wAmmo"></em></button>
     <button id="btnFire" class="btn">FEUER</button>
   </div>
 </div>
@@ -47,7 +49,9 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
 <div id="menu" class="screen hidden">
   <div class="logo"><div class="l1">BRAWL<span>TANK</span></div><div class="l2"><i></i>MULTIPLAYER<i></i></div></div>
   <div class="menuBtns">
+    <button class="btn big primary hidden" id="mResume">FORTSETZEN</button>
     <button class="btn big primary" id="mStart">GEFECHT STARTEN</button>
+    <button class="btn big" id="mBoard">BESTENLISTE</button>
     <button class="btn big" id="mHelp">FELDHANDBUCH</button>
     <button class="btn big" id="mSound">TON: AN</button>
   </div>
@@ -70,6 +74,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
         <div class="opt"><small>ARSENAL</small><div class="seg" id="oStock"></div></div>
         <div class="opt full"><small>FELDGRENZE</small><div class="seg" id="oWalls"></div></div>
         <div class="opt"><small>FLUGBAHNEN ZEIGEN</small><div class="seg" id="oTrace"></div></div>
+        <div class="opt"><small>ZUFALLSEREIGNISSE</small><div class="seg" id="oEvents"></div></div>
         <div class="opt"><small>SCHAUPLATZ</small><button class="btn wide" id="oTheme"></button></div>
       </div>
     </div>
@@ -83,19 +88,31 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
 
 <!-- Depot -->
 <div id="shop" class="screen dim hidden">
-  <div class="sheet"><header><h2 id="shTitle"></h2><b id="shMoney" class="cash"></b><button class="btn primary" id="shDone">FERTIG</button></header><div class="grid" id="shGrid"></div></div>
+  <div class="sheet"><header><h2 id="shTitle"></h2><b id="shMoney" class="cash"></b><button class="btn" id="shUndo" disabled aria-label="Letzten Kauf zurücknehmen">↶ ZURÜCK</button><button class="btn primary" id="shDone">FERTIG</button></header><div class="grid" id="shGrid"></div></div>
 </div>
 
 <!-- Rundenwertung / Endstand -->
 <div id="result" class="screen dim hidden">
-  <div class="sheet narrow"><header><h2 id="rTitle"></h2></header><div id="rArt"></div><div id="rSub"></div><table id="rTable"></table>
+  <div class="sheet narrow"><header><h2 id="rTitle"></h2></header><div id="rArt"></div><div id="rSub"></div><table id="rTable"></table><div id="rAwards"></div>
     <div class="row"><button class="btn big" id="rMenu">HAUPTMENÜ</button><button class="btn big primary" id="rNext">WEITER</button></div></div>
+</div>
+
+<!-- Bestenliste -->
+<div id="board" class="screen dim hidden">
+  <div class="sheet"><header><h2>BESTENLISTE</h2><button class="btn" id="bReset">LÖSCHEN</button><button class="btn" id="bClose">SCHLIESSEN</button></header><div id="bBody"></div></div>
 </div>
 
 <div id="pause" class="screen dim hidden">
   <div class="sheet narrow"><header><h2>GEFECHTSPAUSE</h2></header>
     <div class="menuBtns"><button class="btn big primary" id="pResume">FORTSETZEN</button><button class="btn big" id="pSound">TON: AN</button><button class="btn big" id="pQuit">GEFECHT ABBRECHEN</button></div></div>
 </div>
+
+<!-- Rückfrage und Fehlerhinweis -->
+<div id="ask" class="screen dim hidden" role="alertdialog" aria-labelledby="qTitle" aria-describedby="qText">
+  <div class="sheet narrow"><header><h2 id="qTitle"></h2></header><p id="qText"></p>
+    <div class="row"><button class="btn big" id="qNo">ABBRECHEN</button><button class="btn big primary" id="qYes"></button></div></div>
+</div>
+<div id="oops" class="hidden" role="alert"><span>Etwas ist schiefgelaufen. Der Spielstand ist gesichert.</span><button class="btn" id="oopsGo">NEU LADEN</button></div>
 
 <div id="help" class="screen dim hidden">
   <div class="sheet"><header><h2>FELDHANDBUCH</h2><button class="btn" id="hClose">SCHLIESSEN</button></header>
@@ -109,6 +126,10 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
       <p><b>Schaden.</b> Entscheidend ist, wie nah der Einschlag liegt: Ein Volltreffer zerstört den Panzer sofort, daneben fällt der Schaden gleichmäßig bis zum Rand des Feuerballs auf null. Größere Waffen haben also vor allem den größeren Wirkradius. Die Panzerung ist zugleich die größte Treibladung, die ein Panzer noch verschießen kann – fällt sie unter 20, ist er zerstört. Trifft mehrere Durchgänge lang niemand mehr, setzt Verschleiß ein und kostet jeden Panzer pro Durchgang 8 Panzerung, bis die Runde entschieden ist.</p>
       <p><b>Flugbahnen.</b> Geschosse ziehen eine Leuchtspur. Ist in der Aufstellung „Flugbahnen zeigen“ eingeschaltet, bleiben alle Flugbahnen der Runde in der Farbe des Schützen stehen – so schießt man sich ein.</p>
       <p><b>Napalm.</b> Brennt als zähe Flüssigkeit: füllt Krater und Senken, läuft über und fließt hangabwärts. Wer tiefer steht, lebt gefährlich.</p>
+      <p><b>Wetter und Ereignisse.</b> Regen löscht Feuer und sammelt sich in Kratern, Nebel und Dämmerung nehmen die Sicht, bei Gewitter schlagen Blitze ein. Mit eingeschalteten Zufallsereignissen fallen Versorgungskisten vom Himmel – wer hinfährt, bekommt den Inhalt –, und Böen drehen den Wind.</p>
+      <p><b>Sold.</b> Geld gibt es für Schaden und Abschüsse. Nach jeder Runde erhalten alle 10.000 Grundsold und 5.000 Aufholsold je Rang hinter dem Führenden. Wer den Führenden abschießt, kassiert 20.000 Kopfgeld extra.</p>
+      <p><b>Speicherstand.</b> Das Gefecht wird zu Beginn jedes Zuges gesichert. Im Hauptmenü setzt „Fortsetzen“ es an dieser Stelle fort.</p>
+      <p><b>Depot.</b> Ein Fehlkauf lässt sich mit <i>↶ Zurück</i> sofort zurücknehmen, solange das Depot offen ist.</p>
       <p><b>Feldgrenze.</b> Offen: Geschosse verlassen das Feld. Prallwand: sie prallen am Rand zurück. Umlauf: sie kommen auf der anderen Seite wieder herein. Beton: sie detonieren an der Wand. Zufall: jede Runde eine andere Grenze.</p>
       <p><b>Abwehr.</b> Reaktiv-, Verbund- und Keramikpanzerung schlucken 90, 95 bzw. 99 % jedes Treffers, bis ihr Vorrat von 100, 200 bzw. 300 Punkten verbraucht ist; eine neue Panzerung ersetzt die alte. Die Abfangdrohne schwebt über dem Panzer und stürzt sich auf das erste Geschoss, das ihr zu nahe kommt – danach ist sie verbraucht, und eine Explosion in ihrer Nähe holt sie ebenfalls vom Himmel. Mit der Gefechtsautomatik stehen Panzerung und Drohne schon bei Rundenbeginn. Den Fallschirm schaltest du in der Munitionswahl ein oder aus.</p>
       <p><b>Sondermunition.</b> Rollmine, Wühlmaus, Napalm, Streubombe und Splitterhagel gibt es in mehreren Stufen – die Punkte am Symbol zeigen die Stufe. Der Splitterhagel schleudert beim Einschlag Sprengsätze in alle Richtungen. Die Wühlmaus fräst vom Einschlag aus Gräben nach beiden Seiten und lässt Stellungen absacken. Der Rundumschlag ist eine Druckwelle, die langsam um den eigenen Panzer wächst – fester Radius, kein Eigenschaden, das Gelände bleibt stehen.</p>
@@ -122,7 +143,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
 <script>
 (function () {
   var boot = function (v) {
-    ['data', 'sprites', 'audio', 'game', 'gfx', 'ui'].forEach(function (n) { var e = document.createElement('script'); e.src = 'js/' + n + '.js?v=' + encodeURIComponent(v); e.async = false; document.body.appendChild(e); });
+    ['data', 'sprites', 'audio', 'game', 'gfx', 'extras', 'ui'].forEach(function (n) { var e = document.createElement('script'); e.src = 'js/' + n + '.js?v=' + encodeURIComponent(v); e.async = false; document.body.appendChild(e); });
   };
   var seen = new URLSearchParams(location.search).get('v');
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {

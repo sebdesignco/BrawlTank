@@ -21,7 +21,7 @@ function tankGround(x) { return Math.min(groundAt(x - 4), groundAt(x), groundAt(
 
 /* ---------- Match / Runde ---------- */
 function newMatch(cfg, defer) {
-  S.cfg = cfg; S.demo = !!cfg.demo; S.round = 0; S.rounds = cfg.rounds;
+  S.cfg = cfg; S.demo = !!cfg.demo; S.resumed = false; S.round = 0; S.rounds = cfg.rounds;
   S.players = cfg.players.map((p, i) => ({
     id: i, name: p.name, por: p.por === undefined ? i % 8 : p.por, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
     money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: { fuel: 50 },
@@ -112,7 +112,7 @@ function startRound() {
   S.phase = 'intro'; S.flash = 0; S.shake = 0; S.terrainDirty = true;
   S.timers.push({ t: S.demo ? .5 : 1.6, fn: nextTurn });
   CAM.focusX = S.W / 2; snapCamera();
-  UI.onRoundStart();
+  X.onRoundStart(); UI.onRoundStart();
 }
 
 const DEAD_HP = 20;                                         // Panzerung = größte Ladung; unter 20 ist der Panzer zerstört
@@ -130,6 +130,7 @@ function nextTurn(inVolley) {
   if (p.ai) aiPlan(p);
   CAM.focusX = clamp(p.x + (p.angle > 90 ? -1 : 1) * 50, 0, S.W);
   UI.onTurn(p);
+  if (inVolley !== true) X.onTurn(p);
 }
 
 function ammo(p, id) { return id === 'he75' ? Infinity : (p.inv[id] || 0); }
@@ -152,7 +153,7 @@ function fire(p) {
   const w = WEAPONS[p.weapon];
   if (w.qty !== Infinity) p.inv[w.id]--;
   S.dry = (S.dry || 0) + 1;
-  p.power = Math.min(p.power, maxPower(p)); UI.onFire(p);
+  p.power = Math.min(p.power, maxPower(p)); UI.onFire(p); X.onShot(p);
   if (S.cfg.sync) {                                         // Salve: erst legen alle fest, dann feuern alle zugleich
     p.lock = w;
     if (S.players.some(q => q.alive && !q.lock)) { nextTurn(true); return; }
@@ -262,13 +263,7 @@ function explode(x, y, r, dmg, owner, opt = {}) {
   S.shake = Math.max(S.shake, Math.min(22, r * .22));
   if (!opt.silent) { SFX.boom(r); if (r >= 30) SFX.slide(); }
   haptic(r > 40 ? 'heavy' : r > 22 ? 'medium' : 'light');
-  for (let i = S.props.length - 1; i >= 0; i--) {
-    const pr = S.props[i];
-    if (Math.hypot(pr.x - x, pr.y - y) < r + 6) {
-      for (let k = 0; k < 8; k++) addP('debris', pr.x, pr.y - 6, rnd(-70, 70), rnd(-140, -40), rnd(.8, 1.6), rnd(.8, 1.8), '#3b2f22');
-      S.props.splice(i, 1);
-    }
-  }
+  X.onExplode(x, y, r);
 }
 
 function damage(t, amt, owner, pierce) {
@@ -281,20 +276,22 @@ function damage(t, amt, owner, pierce) {
     else floatText(t.x, t.y - 26, 'PANZERUNG −' + Math.round(a), '#ffd45c');
     if (amt <= 0) return;
   }
-  amt = Math.min(amt, t.hp); t.hp -= amt;
+  amt = Math.min(amt, t.hp); t.hp -= amt; X.onDamage(t, amt, owner);
   floatText(t.x + rnd(-6, 6), t.y - 22, '−' + amt, '#ff5a44');
   if (owner) {
     t.lastHitBy = owner;
     if (owner !== t) { S.dry = 0; earn(owner, amt * 100); owner.roundDmg += amt; owner.dmgTotal += amt; }
   }
-  if (t.hp < DEAD_HP) { t.dying = .45; }
+  if (t.hp < DEAD_HP) { t.dying = .45; X.onLethal(t); }
 }
 function earn(p, m) { p.money = Math.max(0, p.money + m); p.score += m; }
 const bounty = t => t.ai ? [0, 10000, 20000, 30000][t.ai] : 40000;   // Kopfgeld nach Stärke des Gegners
 
 function killTank(t) {
   t.alive = false; t.dying = 0; t.hp = 0; SFX.wreck();
-  const k = t.lastHitBy;
+  const k = t.lastHitBy, lead = X.leader() === t;
+  X.onKill(t, k);
+  if (lead && k && k !== t && k.alive !== undefined) { earn(k, 20000); floatText(k.x, k.y - 58, 'KOPFGELD FÜHRENDER +20.000', '#ffd45c'); }
   if (k && k !== t && k.alive !== undefined) { const b = bounty(t); earn(k, b); k.kills++; k.roundKills++; floatText(k.x, k.y - 34, 'ABSCHUSS +' + fmt(b), '#ffd45c'); }
   else if (k === t) { earn(t, -10000); floatText(t.x, t.y - 34, 'EIGENTOR −10.000', '#ff5a44'); }
   if (Math.random() < .6) floatText(t.x, t.y - 44, '„' + pick(TAUNT_DIE) + '“', '#fff');
@@ -314,7 +311,7 @@ function update(dt) {
   const steps = 4, sdt = dt / steps;
   for (let s = 0; s < steps; s++) for (let i = S.projectiles.length - 1; i >= 0; i--) if (stepProjectile(S.projectiles[i], sdt)) S.projectiles.splice(i, 1);
 
-  updateDrones(dt); updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
+  updateDrones(dt); updateFires(dt); updatePlanes(dt); updateTanks(dt); X.update(dt); updateParticles(dt);
 
   for (let i = S.blasts.length - 1; i >= 0; i--) { const bl = S.blasts[i]; bl.t += dt; growBlast(bl); if (bl.t > bl.dur) S.blasts.splice(i, 1); }
   for (let i = S.fx.length - 1; i >= 0; i--) if ((S.fx[i].t += dt) > S.fx[i].dur) S.fx.splice(i, 1);
@@ -521,7 +518,7 @@ function updateFires(dt) {
     }
   }
   let na = 1e9, nb = -1e9, wet = 0;
-  const burn = (pouring ? .05 : .16 + S.liqT * .16);
+  const burn = (pouring ? .05 : .16 + S.liqT * .16) * (X.raining() ? 2.5 : 1);
   for (let i = a; i <= b; i++) {
     if (d[i] <= 0) continue;
     d[i] = Math.max(0, d[i] - dt * burn * (1 + d[i] * .45));
@@ -659,7 +656,7 @@ function endRound() {
   const w = S.players.find(p => p.alive) || null; S.roundWinner = w;
   if (w) w.wins++;                                          // Geld gibt es nur für Schaden und Abschüsse
   if (S.demo) { S.timers.push({ t: 2.5, fn: startRound }); return; }
-  SFX.win();
+  SFX.win(); X.endRound();
   S.timers.push({ t: 1.4, fn: () => UI.showRoundEnd() });
 }
 

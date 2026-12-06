@@ -83,9 +83,9 @@ function startRound() {
   S.traces = []; S.dry = 0; S.players.forEach(p => { p.drone = null; });
   for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch', 'beams']) S[k].length = 0;
   const n = S.players.length, slots = shuffle(S.players.map((_, i) => i));
+  const xs = []; for (let gap = (S.W - 120) / n * .5; xs.length < n; gap *= .9) { xs.length = 0; for (let k = 0; k < 400 && xs.length < n; k++) { const x = Math.round(rnd(60, S.W - 60)); if (xs.every(q => Math.abs(q - x) >= gap)) xs.push(x); } }
   S.players.forEach((p, i) => {
-    const seg = (S.W - 80) / n;
-    p.x = Math.round(40 + seg * (slots[i] + .5) + rnd(-seg * .22, seg * .22));
+    p.x = xs[i];
     const gy = S.h[p.x];
     for (let x = p.x - 10; x <= p.x + 10; x++) if (x >= 0 && x <= S.W) S.h[x] = gy + (S.h[x] - gy) * clamp((Math.abs(x - p.x) - 7) / 3, 0, 1);
     Object.assign(p, {
@@ -107,7 +107,8 @@ function startRound() {
   }
   const wm = [0, 5, 10][S.cfg.wind];
   S.wind = Math.round(rnd(-wm, wm));
-  S.order = shuffle(S.players.map((_, i) => i)); S.turnPos = -1; S.cur = null;
+  { const n = S.players.length, k = S.demo ? 0 : (S.round - 1) % n; S.order = S.players.map((_, i) => (i + k) % n); }   // feste Folge, jede Runde beginnt der Nächste
+  S.turnPos = -1; S.cur = null;
   S.phase = 'intro'; S.flash = 0; S.shake = 0; S.terrainDirty = true;
   S.timers.push({ t: S.demo ? .5 : 1.6, fn: nextTurn });
   CAM.focusX = S.W / 2; snapCamera();
@@ -259,7 +260,7 @@ function explode(x, y, r, dmg, owner, opt = {}) {
     if (i % 3 === 0) addP('spark', x, y, Math.cos(a) * sp * 1.6, Math.sin(a) * sp * 1.6 - 40, rnd(.3, .8), 1);
   }
   S.shake = Math.max(S.shake, Math.min(22, r * .22));
-  if (!opt.silent) SFX.boom(r);
+  if (!opt.silent) { SFX.boom(r); if (r >= 30) SFX.slide(); }
   haptic(r > 40 ? 'heavy' : r > 22 ? 'medium' : 'light');
   for (let i = S.props.length - 1; i >= 0; i--) {
     const pr = S.props[i];
@@ -313,7 +314,7 @@ function update(dt) {
   const steps = 4, sdt = dt / steps;
   for (let s = 0; s < steps; s++) for (let i = S.projectiles.length - 1; i >= 0; i--) if (stepProjectile(S.projectiles[i], sdt)) S.projectiles.splice(i, 1);
 
-  SFX.frame(); updateDrones(dt); updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
+  updateDrones(dt); updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
 
   for (let i = S.blasts.length - 1; i >= 0; i--) { const bl = S.blasts[i]; bl.t += dt; growBlast(bl); if (bl.t > bl.dur) S.blasts.splice(i, 1); }
   for (let i = S.fx.length - 1; i >= 0; i--) if ((S.fx[i].t += dt) > S.fx[i].dur) S.fx.splice(i, 1);
@@ -366,13 +367,13 @@ function stepProjectile(p, dt) {
     if (hitTank(p, null) || p.rollT > 5 || (p.rollT > .5 && Math.abs(p.vx) < 5) || p.x < 1 || p.x > S.W - 1) { explode(p.x, p.y, w.r, w.dmg, p.owner); return true; }
     return false;
   }
-  if (w.guided && !p.spent && p.t > .45 && (p.homing || p.vy > -20)) {                // Lenkflugkörper: im Sinkflug aufs nächste Ziel eindrehen
-    let tg = p.tg; if (!tg || !tg.alive) { let bd = 1e9; tg = null; for (const t of S.players) if (t.alive && t !== p.owner) { const q = Math.hypot(t.x - p.x, t.y - p.y); if (q < bd) { bd = q; tg = t; } } p.tg = tg; }
+  if (w.guided && !p.spent && p.t > .45 && (p.homing || p.vy > -20)) {                // Lenkflugkörper: Suchkopf erfasst nur Ziele in der Nähe und dreht träge ein
+    let tg = p.tg; if (!tg || !tg.alive) { let bd = 1e9; tg = null; for (const t of S.players) if (t.alive && t !== p.owner) { const q = Math.hypot(t.x - p.x, t.y - p.y); if (q < bd) { bd = q; tg = t; } } if (bd > 150) tg = null; p.tg = tg; }
     if (tg) {
       const sp = Math.max(170, Math.hypot(p.vx, p.vy)), cur = Math.atan2(p.vy, p.vx), W = S.W, gx = S.walls === 2 ? ((tg.x - p.x + 1.5 * W) % W + W) % W - W / 2 : tg.x - p.x, want = Math.atan2(tg.y - 5 - p.y, gx);
       let df = want - cur; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI;
-      const na = cur + clamp(df, -2.1 * dt, 2.1 * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; p.homing = true;
-      if ((p.homeT = (p.homeT || 0) + dt) > 4) { p.homing = false; p.spent = true; }   // Treibstoff alle: ab jetzt ballistisch
+      const na = cur + clamp(df, -1.3 * dt, 1.3 * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; p.homing = true;
+      if ((p.homeT = (p.homeT || 0) + dt) > 1.6) { p.homing = false; p.spent = true; }   // Treibstoff alle: ab jetzt ballistisch
     }
   }
   if (!p.homing) { p.vy += GRAV * dt; if (!p.noWind) p.vx += S.wind * WIND_K * dt; }
@@ -394,7 +395,7 @@ function stepProjectile(p, dt) {
   }
   if (w.kind === 'cluster' && !p.bomblet && p.vy > 0 && p.t > .3) {
     for (let i = 0; i < w.subs; i++) S.projectiles.push({ x: p.x, y: p.y, vx: p.vx * rnd(.5, 1.5), vy: rnd(-40, 30), w, owner: p.owner, t: 0, trail: 0, bomblet: true, tail: [], trT: 0 });
-    for (let i = 0; i < 8; i++) addP('spark', p.x, p.y, rnd(-80, 80), rnd(-80, 80), .4, 1);
+    SFX.split(); for (let i = 0; i < 8; i++) addP('spark', p.x, p.y, rnd(-80, 80), rnd(-80, 80), .4, 1);
     SFX.noise(.12, 2500, 800, .3); return true;
   }
   if (p.x < -60 || p.x > S.W + 60 || p.y > WORLD_H + 40 || p.t > 40) return true;
@@ -420,12 +421,13 @@ function impact(p, tank, ground) {
     case 'bounce': {
       explode(p.x, p.y, w.r, w.dmg, o);
       const left = p.hops === undefined ? 2 : p.hops - 1;
+      if (left >= 0 && !tank) SFX.hop();
       if (left >= 0 && !tank) S.projectiles.push({ x: p.x, y: p.y - 4, vx: p.vx * .7, vy: -Math.max(90, Math.abs(p.vy) * .5), w, owner: o, t: 1, trail: 0, tail: [], trT: 0, hops: left });
       break;
     }
     case 'hail': {
       explode(p.x, p.y, w.r, w.dmg, o);
-      const sub = { id: 'hailsub', kind: 'he', r: w.subR, dmg: 1 };
+      const sub = { id: 'hailsub', kind: 'he', r: w.subR, dmg: 1 }; SFX.split();
       for (let i = 0; i < w.subs; i++) S.projectiles.push({ x: p.x, y: p.y - 5, vx: (i % 2 ? 1 : -1) * rnd(30, 190), vy: -rnd(150, 300), w: sub, owner: o, t: 0, arm: .3, trail: 0, bomblet: true, tail: [], trT: 0 });
       break;
     }
@@ -434,12 +436,12 @@ function impact(p, tank, ground) {
       SFX.thud();
       for (let i = 0; i < 4; i++) S.projectiles.push({ x: p.x + (i % 2 ? 6 : -6), y: p.y, vx: 0, vy: 0, w, owner: o, t: 0, trail: 0, mole: (i < 2 ? rnd(1.4, 2) : rnd(.6, 1)) * w.dig, dir: i % 2 ? 1 : -1, deep: (i < 2 ? 0 : 9) * Math.min(1.4, w.dig + .2) });
       break;
-    case 'clear': explode(p.x, p.y, w.r, 0, o);
+    case 'clear': explode(p.x, p.y, w.r, 0, o); SFX.dozer();
       for (let i = 0; i < 50; i++) addP('debris', p.x + rnd(-w.r, w.r) * .5, p.y, rnd(-150, 150), rnd(-260, -60), rnd(.9, 2), rnd(1, 2.4), pick(S.theme.soil));
       break;
     case 'tsar': nuke(p.x, p.y, w, o); break;
     case 'dirt':
-      addDirt(p.x, p.y, w.r); SFX.thud();
+      addDirt(p.x, p.y, w.r); SFX.dirt();
       for (let i = 0; i < 40; i++) addP('debris', p.x + rnd(-w.r, w.r), p.y - rnd(0, w.r), rnd(-30, 30), rnd(-90, -20), rnd(.5, 1.2), rnd(.8, 1.8), pick(S.theme.soil));
       break;
     case 'napalm':
@@ -562,7 +564,7 @@ function updateTanks(dt) {
     if (t.dying) { if ((t.dying -= dt) <= 0) { t.wreck = true; killTank(t); } continue; }
     const gy = tankGround(t.x);
     if (t.y < gy - .6) {
-      if (!t.falling) { t.falling = true; t.fallFrom = t.y; t.vy = 0; t.chuting = gy - t.y > 14 && (t.inv.chute || 0) > 0 && !t.chuteOff; }
+      if (!t.falling) { t.falling = true; t.fallFrom = t.y; t.vy = 0; t.chuting = gy - t.y > 14 && (t.inv.chute || 0) > 0 && !t.chuteOff; if (t.chuting) SFX.chute(); }
       t.vy += GRAV * dt; if (t.chuting) t.vy = Math.min(t.vy, 42);
       t.y += t.vy * dt;
       if (t.y >= gy) land(t, gy);
@@ -618,8 +620,8 @@ function useItem(p, id) {
 }
 function equip(p, id) {
   if (!(p.inv[id] > 0)) return false;
-  if (id === 'repair') { if (p.hp >= 100) return false; p.hp = Math.min(100, p.hp + 10); floatText(p.x, p.y - 26, '+10', '#7be26a'); }
-  else if (WEAPONS[id].cap) { const w = WEAPONS[id]; p.shield = p.shMax = w.cap; p.shFrac = w.frac; floatText(p.x, p.y - 26, w.name.toUpperCase(), '#ffd45c'); }
+  if (id === 'repair') { if (p.hp >= 100) return false; p.hp = Math.min(100, p.hp + 10); SFX.repair(); floatText(p.x, p.y - 26, '+10', '#7be26a'); }
+  else if (WEAPONS[id].cap) { const w = WEAPONS[id]; p.shield = p.shMax = w.cap; p.shFrac = w.frac; SFX.armor(); floatText(p.x, p.y - 26, w.name.toUpperCase(), '#ffd45c'); }
   else if (id === 'drone') { if (p.drone) return false; p.drone = { x: p.x, y: p.y - 12 }; floatText(p.x, p.y - 34, 'ABFANGDROHNE', '#9fe0ff'); }
   else return false;
   p.inv[id]--; return true;
@@ -642,7 +644,7 @@ function updateDrones(dt) {
       tg.dead = true; t.drone = null;
       S.fx.push({ x: d.x, y: d.y, r: 12, t: 0, dur: .9, flip: Math.random() < .5 });
       for (let i = 0; i < 22; i++) { const a = rnd(0, Math.PI * 2), sp = rnd(40, 200); addP(i % 3 ? 'spark' : 'debris', d.x, d.y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(.3, .9), 1, '#2a2d2f'); }
-      SFX.boom(10); haptic('light'); floatText(d.x, d.y - 10, 'ABGEFANGEN', '#9fe0ff');
+      SFX.dronegun(); SFX.boom(10); haptic('light'); floatText(d.x, d.y - 10, 'ABGEFANGEN', '#9fe0ff');
     }
   }
 }

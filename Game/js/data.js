@@ -9,13 +9,13 @@ const VEL_K = 5.6;
 const VIEW_TOP = 90;       // iPad-Gesamtansicht: oberste sichtbare Welt-Höhe
 let TABLET = false;       // iPad-Modus: ganzes Schlachtfeld fest im Bild, kein Zoom        // Mündungsgeschwindigkeit pro Ladungs-Punkt
 
-const VERSION = '1.7 · 06.12.2026';
+const VERSION = '1.9 · 06.12.2026';
 const PALETTE = ['#c8372d', '#2f6fc4', '#d9a521', '#3f9a3f', '#8a4fc0', '#e07a1f', '#20a8a0', '#d05a9a', '#e8e4d4', '#6b6f76', '#7a5a34', '#9ab82e'];
 const COLORS = [
   { id: 'rot', name: 'Rot', hex: '#c8372d' },
   { id: 'blau', name: 'Blau', hex: '#2f6fc4' },
-  { id: 'gold', name: 'Gold', hex: '#d9a521' },
   { id: 'gruen', name: 'Grün', hex: '#4c9a3a' },
+  { id: 'gold', name: 'Gelb', hex: '#d9a521' },
   { id: 'orange', name: 'Orange', hex: '#d8742a' },
   { id: 'violett', name: 'Violett', hex: '#8a55c2' },
 ];
@@ -48,7 +48,7 @@ const WEAPON_LIST = [
   { id: 'cluster', tier: 1, name: 'Streubombe', desc: 'Zerlegt sich am Scheitelpunkt in fünf Sprengköpfe.', price: 35000, qty: 1, kind: 'cluster', r: 16, dmg: 1, subs: 5 },
   { id: 'cluster2', icon: 'cluster', tier: 2, name: 'Schwere Streubombe', desc: 'Neun schwere Sprengköpfe aus dem Scheitelpunkt.', price: 90000, qty: 1, kind: 'cluster', r: 30, dmg: 1, subs: 9 },
   { id: 'v2', name: 'V2-Rakete', desc: 'Schwerer Gefechtskopf.', price: 20000, qty: 1, kind: 'he', r: 50, dmg: 90, rocket: true, big: true },
-  { id: 'guided', name: 'Lenkflugkörper', desc: 'Sucht im Sinkflug das nächste Ziel.', price: 22000, qty: 1, kind: 'he', r: 26, dmg: 55, rocket: true, guided: true },
+  { id: 'guided', name: 'Lenkflugkörper', desc: 'Suchkopf erfasst nur Ziele in der Nähe.', price: 22000, qty: 1, kind: 'he', r: 26, dmg: 55, rocket: true, guided: true },
   { id: 'laser', name: 'Hochenergielaser', desc: 'Gerader Strahl, brennt durch Gelände. Ladung = Reichweite.', price: 25000, qty: 1, kind: 'laser', r: 3, dmg: 88, noAI: true },
   { id: 'hail', tier: 1, name: 'Splitterhagel', desc: 'Schleudert beim Einschlag sechs Sprengsätze in alle Richtungen.', price: 30000, qty: 1, kind: 'hail', r: 20, dmg: 1, subs: 6, subR: 15 },
   { id: 'hail2', icon: 'hail', tier: 2, name: 'Schwerer Splitterhagel', desc: 'Zehn schwere Sprengsätze in alle Richtungen.', price: 50000, qty: 1, kind: 'hail', r: 28, dmg: 1, subs: 10, subR: 24 },
@@ -91,6 +91,7 @@ const THEMES = [
     soil: ['#b59a6c', '#8a7350', '#4f412c'], top: '#b8a47c', grass: '#a89a72', grassHi: '#d8ccA4', props: ['bunker', 'teeth', 'teeth', 'sandbag', 'hedgehog', 'wire'], rough: .6 },
 ];
 
+const NAMES = ['Maximilian', 'Sebastian', 'Elias', 'Julian'];
 const AI_NAMES = ['Eisenfaust', 'Wüstenfuchs', 'Stahlwolf', 'Donnerkeil', 'Bulldogge', 'Nordwind', 'Feldmarschall', 'Hammer'];
 const TAUNT_FIRE = ['Feuer frei!', 'Post für dich!', 'Kopf einziehen!', 'Gruß aus der Heimat!', 'Das wird teuer!', 'Nimm das!', 'Jetzt wird’s laut!', 'Zielwasser getrunken!'];
 const TAUNT_DIE = ['Nicht mein Tag …', 'Autsch.', 'Das gibt Revanche!', 'Wer hat das erlaubt?', 'Sagt meiner Werkstatt Bescheid …', 'Ich war’s nicht!', 'Rückzug!'];

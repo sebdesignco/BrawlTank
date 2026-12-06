@@ -4,11 +4,11 @@ const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('de-DE');
 
 const UI = {
-  held: {}, paused: false, shopQueue: [], shopPlayer: null, drag: null, last: {},
+  held: {}, paused: false, speed: 1, shopQueue: [], shopPlayer: null, drag: null, last: {},
   cfg: null,
 
   defaults() {
-    return { rounds: 5, wind: 1, walls: 0, sync: 0, money: 3000, theme: 'random', count: 2,
+    return { rounds: 5, wind: 1, walls: 0, sync: 0, windFix: 0, unlimited: 0, money: 3000, theme: 'random', count: 2,
       players: COLORS.map((c, i) => ({ name: i === 0 ? 'Spieler 1' : AI_NAMES[i - 1], ai: i === 0 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id })) };
   },
 
@@ -78,6 +78,7 @@ const UI = {
     const end = e => { pts.delete(e.pointerId); if (!pts.size) { mode = null; this.drag = null; } };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('wheel', e => { if (!TABLET) CAM.userZ = clamp(CAM.userZ * (e.deltaY < 0 ? 1.1 : .9), zMin(), 1.8); e.preventDefault(); }, { passive: false });
+    tap('btnSpeed', () => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1; $('btnSpeed').textContent = this.speed + '×'; $('btnSpeed').classList.toggle('on', this.speed > 1); });
     tap('btnZoom', () => { CAM.userZ = CAM.userZ > zMin() * 1.25 ? zMin() : 1.3; if (S.cur) CAM.focusX = S.cur.x; });
     window.addEventListener('keydown', e => {            // Tastatur (Simulator / Desktop)
       const map = { ArrowLeft: 'angL', ArrowRight: 'angR', ArrowUp: 'pwU', ArrowDown: 'pwD', a: 'mvL', d: 'mvR' };
@@ -90,7 +91,7 @@ const UI = {
     let last = performance.now();
     const frame = t => {
       const dt = Math.min(.034, (t - last) / 1000); last = t;
-      if (!this.paused) { this.tickHeld(dt); update(dt); }
+      if (!this.paused) { this.tickHeld(dt); for (let i = this.human() || S.demo ? 1 : this.speed; i-- > 0;) update(dt); }
       render(); this.sync();
       requestAnimationFrame(frame);
     };
@@ -134,8 +135,10 @@ const UI = {
     this.seg('oRounds', [3, 5, 10], c.rounds, v => v, v => c.rounds = v);
     this.seg('oWind', [0, 1, 2], c.wind, v => ['AUS', 'BRISE', 'STURM'][v], v => c.wind = v);
     this.seg('oSync', [0, 1], c.sync | 0, v => ['REIHUM', 'SALVE'][v], v => c.sync = v);
-    this.seg('oWalls', [0, 1, 2], c.walls | 0, v => ['OFFEN', 'PRALLWAND', 'UMLAUF'][v], v => c.walls = v);
-    this.seg('oMoney', [1500, 3000, 8000], c.money, v => fmt(v), v => c.money = v);
+    this.seg('oWalls', [0, 1, 2, 3, 4], c.walls | 0, v => ['OFFEN', 'PRALL', 'UMLAUF', 'BETON', 'ZUFALL'][v], v => c.walls = v);
+    this.seg('oWindFix', [0, 1], c.windFix | 0, v => ['ZUG', 'RUNDE'][v], v => c.windFix = v);
+    this.seg('oStock', [0, 1], c.unlimited | 0, v => ['DEPOT', 'ALLES'][v], v => c.unlimited = v);
+    this.seg('oMoney', [1500, 3000, 8000], c.money, v => String(v / 1000).replace('.', ',') + 'K', v => c.money = v);
     const th = THEMES.find(t => t.id === c.theme); $('oTheme').textContent = th ? th.name.toUpperCase() : 'WECHSELND';
     const list = $('plist'); list.innerHTML = '';
     c.players.slice(0, c.count).forEach((p, i) => {
@@ -155,14 +158,17 @@ const UI = {
     const c = this.cfg;
     try { localStorage.setItem('brawltank.cfg', JSON.stringify(c)); } catch (e) { }
     S.themeSeed = (Math.random() * 5) | 0;
-    this.show(null); $('hud').classList.remove('hidden'); CAM.userZ = 1.3;
-    newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, money: c.money, theme: c.theme,
-      players: c.players.slice(0, c.count).map((p, i) => ({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), ai: p.ai, color: p.color, model: p.model })) });
+    CAM.userZ = 1.3; this.lastCur = null;
+    newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, windFix: c.windFix | 0, unlimited: c.unlimited | 0, money: c.money, theme: c.theme,
+      players: c.players.slice(0, c.count).map((p, i) => ({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), ai: p.ai, color: p.color, model: p.model })) }, true);
+    if (c.unlimited) { stockAll(); this.shopQueue = []; this.nextShop(); return; }
+    S.players.filter(p => p.ai).forEach(aiShop);             // Einkauf schon vor der ersten Runde
+    this.shopQueue = S.players.filter(p => !p.ai); this.nextShop();
   },
 
   /* ----- Gefecht ----- */
   banner(txt, ms = 1700) { const b = $('banner'); b.textContent = txt; b.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => b.classList.remove('on'), ms); },
-  onRoundStart() { if (S.demo) return; this.last = {}; this.banner(`RUNDE ${S.round} / ${S.rounds} · ${S.theme.name.toUpperCase()}`, 1600); },
+  onRoundStart() { if (S.demo) return; this.last = {}; this.banner(`RUNDE ${S.round} / ${S.rounds} · ${S.theme.name.toUpperCase()}` + ((S.cfg.walls | 0) === 4 ? ' · ' + WALL_NAMES[S.walls].toUpperCase() : ''), 1600); },
   onTurn(p) {
     if (S.demo) return;
     this.held = {}; this.drag = null; $('armory').classList.add('hidden');
@@ -196,7 +202,7 @@ const UI = {
     const p = S.cur || this.lastCur; if (!p) return; this.lastCur = p;
     this.set('whoName', p.name.toUpperCase()); this.set('whoTank', p.model.name.toUpperCase());
     if (this.last.chip !== p.color) { this.last.chip = p.color; $('whoChip').style.background = p.color; }
-    const hp = Math.max(0, Math.round(p.hp)); this.set('hpTxt', `PANZERUNG ${hp}` + (p.shield > 0 ? ` +${Math.round(p.shield)}` : ''));
+    const hp = Math.max(0, Math.round(p.hp)); this.set('hpTxt', (p.shield > 0 && !TABLET ? 'PZ ' : 'PANZERUNG ') + hp + (p.shield > 0 ? ` +${Math.round(p.shield)}` : ''));
     if (this.last.hp !== hp) { this.last.hp = hp; const s = $('hpBar').firstChild; s.style.width = hp + '%'; s.style.background = hp > 50 ? '' : hp > 25 ? '#e8b730' : '#e24b35'; }
     this.set('money', fmt(p.money) + ' SOLD');
     this.set('roundTxt', `RUNDE ${S.round}/${S.rounds}`);
@@ -205,7 +211,7 @@ const UI = {
     const el = p.angle > 90 ? 180 - p.angle : p.angle;
     this.set('angTxt', (p.angle > 90 ? '◀ ' : '') + Math.round(el) + '°' + (p.angle <= 90 ? ' ▶' : ''));
     this.set('pwTxt', String(Math.round(p.power)));
-    this.set('pwLbl', maxPower(p) < 100 ? 'LADUNG · MAX ' + maxPower(p) : 'LADUNG');
+    this.set('pwLbl', WEAPONS[p.weapon].kind === 'ring' ? 'RADIUS ' + ringR(p) : maxPower(p) < 100 ? 'LADUNG · MAX ' + maxPower(p) : 'LADUNG');
     if (this.last.pw !== Math.round(p.power)) { this.last.pw = Math.round(p.power); $('pwBar').firstChild.style.width = p.power + '%'; }
     this.set('fuelTxt', String(Math.floor(p.inv.fuel || 0)));
     const wd = WEAPONS[p.weapon]; this.set('wName', wd.name.toUpperCase()); this.set('wAmmo', wd.qty === Infinity ? '∞' : '×' + ammo(p, wd.id));
@@ -278,12 +284,13 @@ const UI = {
   },
   afterResult() {
     if (S.round >= S.rounds) { $('hud').classList.add('hidden'); this.toMenu(); this.showSetup(); return; }
+    if (S.cfg.unlimited) { this.shopQueue = []; this.nextShop(); return; }
     S.players.filter(p => p.ai).forEach(aiShop);
     this.shopQueue = S.players.filter(p => !p.ai); this.nextShop();
   },
   nextShop() {
     const p = this.shopQueue.shift();
-    if (!p) { this.show(null); startRound(); return; }
+    if (!p) { this.show(null); $('hud').classList.remove('hidden'); startRound(); return; }
     this.shopPlayer = p; this.renderShop(); this.show('shop');
   },
   renderShop() {

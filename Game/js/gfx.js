@@ -196,13 +196,24 @@ function drawLiquid(c) {
   }
 }
 function drawWalls(c) {
-  const wl = S.cfg && S.cfg.walls | 0; if (!wl) return;
-  c.save(); c.strokeStyle = wl === 1 ? 'rgba(242,193,78,.7)' : 'rgba(120,200,255,.7)'; c.lineWidth = 1.4; c.setLineDash(wl === 1 ? [] : [5, 5]);
+  const wl = S.walls | 0; if (!wl) return;
+  c.save(); c.strokeStyle = wl === 1 ? 'rgba(242,193,78,.7)' : wl === 3 ? 'rgba(205,205,198,.9)' : 'rgba(120,200,255,.7)'; c.lineWidth = wl === 3 ? 3 : 1.4; c.setLineDash(wl === 2 ? [5, 5] : []);
   for (const x of [.7, S.W - .7]) { c.beginPath(); c.moveTo(x, CAM.top); c.lineTo(x, groundAt(x)); c.stroke(); }
   c.restore();
 }
 const visK = () => clamp(1.15 / CAM.z, 1, 3.4);                // Geschosse bleiben auch herausgezoomt erkennbar
+function drawDrone(c, t) {
+  const d = t.drone, k = visK(), on = (S.time * 4 + t.id) % 1 < .5;
+  c.save(); c.translate(d.x, d.y); c.scale(k * 1.5, k * 1.5);
+  c.strokeStyle = '#1b1d1e'; c.lineWidth = .7; c.lineCap = 'round'; c.beginPath(); c.moveTo(-5, -.6); c.lineTo(5, -.6); c.stroke();
+  c.fillStyle = '#3a4045'; rrect(c, -2.6, -1.4, 5.2, 2.8, 1.2); c.fill();
+  c.fillStyle = d.hunt || on ? '#ff5038' : t.color; c.beginPath(); c.arc(0, .9, .8, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(210,225,235,.6)'; c.lineWidth = .35; const rw = 3.4 * Math.abs(Math.sin(S.time * 40 + t.id));
+  for (const x of [-5, 5]) { c.beginPath(); c.moveTo(x - rw, -1.6); c.lineTo(x + rw, -1.6); c.stroke(); }
+  c.restore();
+}
 function drawProjectile(c, p) {
+  if (p.mole !== undefined) return;
   const w = p.w, a = Math.atan2(p.vy, p.vx), vk = visK() * (p.bomblet ? .8 : 1);
   if (p.dig === undefined && !p.roll) {
     const t = p.tail, n = t ? t.length : 0;
@@ -276,6 +287,7 @@ function render() {
   c.lineJoin = 'round'; terrPath(c, a, b); c.strokeStyle = rgba(th.grassHi, .9); c.lineWidth = .8; c.stroke();
 
   for (const p of S.players) if (p.alive) drawTank(c, p);
+  for (const p of S.players) if (p.alive && p.drone) drawDrone(c, p);
   drawLiquid(c);
   drawWalls(c);
   for (const p of S.projectiles) drawProjectile(c, p);
@@ -377,8 +389,12 @@ function drawOverlays(c) {
       for (let i = 0; i < tr.length; i++) { if (tr[i] === null) { pen = false; continue; } pen ? c.lineTo(tr[i], tr[i + 1]) : c.moveTo(tr[i], tr[i + 1]); pen = true; i++; }
       c.stroke(); c.restore();
     }
-    const lz = WEAPONS[p.weapon].kind === 'laser';
-    for (let i = 0; i < 12; i++) {
+    const lz = WEAPONS[p.weapon].kind === 'laser', ring = WEAPONS[p.weapon].kind === 'ring';
+    if (ring) {                                             // Rundumschlag: Wirkradius statt Flugbahn
+      c.save(); c.setLineDash([3 * k, 3 * k]); c.lineDashOffset = -S.time * 14; c.lineWidth = 1 * k; c.strokeStyle = 'rgba(255,225,150,.9)';
+      c.beginPath(); c.arc(p.x, p.y - 5, ringR(p), 0, 7); c.stroke(); c.fillStyle = 'rgba(255,190,70,.1)'; c.fill(); c.restore();
+    }
+    for (let i = 0; i < 12 && !ring; i++) {
       if (lz) { x += Math.cos(a) * 9; y -= Math.sin(a) * 9; } else for (let j = 0; j < 2; j++) { vy += GRAV / 60; x += vx / 60; y += vy / 60; }
       const rr = (1.7 - i * .07) * k; c.fillStyle = `rgba(0,0,0,${.45 - i * .03})`; c.beginPath(); c.arc(x, y, rr + .5 * k, 0, 7); c.fill();
       c.fillStyle = `rgba(255,${245 - i * 4},${200 - i * 8},${.95 - i * .06})`; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill();
@@ -447,6 +463,12 @@ function drawIcon(cnv, id) {
     case 'airstrike': c.fillStyle = '#59624a'; c.beginPath(); c.moveTo(22, 9); c.lineTo(8, 7); c.lineTo(4, 3); c.lineTo(2, 3); c.lineTo(4, 10); c.lineTo(16, 12); c.closePath(); c.fill(); poly(c, [[14, 10], [7, 10.5], [5, 14], [12, 13]]); c.fill(); c.fillStyle = '#c9a54a'; for (const [x, y] of [[7, 17], [12, 19], [17, 17]]) { c.beginPath(); c.ellipse(x, y, 1.2, 2.2, 0, 0, 7); c.fill(); } break;
     case 'tsar': c.fillStyle = '#e8b730'; c.beginPath(); c.arc(12, 12, 10, 0, 7); c.fill(); c.fillStyle = '#1b1b19'; for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * 2.094; c.beginPath(); c.moveTo(12, 12); c.arc(12, 12, 8.5, a - .52, a + .52); c.closePath(); c.fill(); } c.fillStyle = '#e8b730'; c.beginPath(); c.arc(12, 12, 3, 0, 7); c.fill(); c.fillStyle = '#1b1b19'; c.beginPath(); c.arc(12, 12, 1.7, 0, 7); c.fill(); break;
     case 'dirt': c.fillStyle = '#7a5f3a'; c.beginPath(); c.moveTo(2, 20); c.quadraticCurveTo(12, 2, 22, 20); c.fill(); c.fillStyle = '#5f7a34'; c.beginPath(); c.moveTo(6, 14); c.quadraticCurveTo(12, 3, 18, 14); c.quadraticCurveTo(12, 8, 6, 14); c.fill(); break;
+    case 'hail': shell('#59624a', '#c8372d', .6); c.strokeStyle = '#ffb34a'; c.lineWidth = 1.3; for (const [x, y, q] of [[4, 6, -9], [12, 3, 0], [20, 6, 9]]) { c.beginPath(); c.moveTo(12 + q * .2, 12); c.quadraticCurveTo(x, y - 2, x + q * .25, y + 5); c.stroke(); } break;
+    case 'ring': c.strokeStyle = '#ffb34a'; c.lineWidth = 1.6; c.beginPath(); c.arc(12, 13, 9.5, Math.PI, 0); c.stroke(); c.strokeStyle = 'rgba(255,179,74,.5)'; c.beginPath(); c.arc(12, 13, 6, Math.PI, 0); c.stroke(); c.fillStyle = '#59624a'; rrect(c, 7, 15, 10, 4, 1); c.fill(); c.fillRect(10, 12.5, 4, 3); c.fillStyle = '#23241f'; c.fillRect(6, 19, 12, 2); break;
+    case 'mole': c.fillStyle = '#7a5f3a'; c.fillRect(1, 9, 22, 13); c.strokeStyle = '#1e1810'; c.lineWidth = 3; c.beginPath(); c.moveTo(12, 9); c.bezierCurveTo(10, 14, 16, 15, 13, 21); c.moveTo(11.5, 13); c.quadraticCurveTo(6, 15, 4, 20); c.stroke(); c.fillStyle = '#c8ccd0'; poly(c, [[9, 2], [15, 2], [12, 9]]); c.fill(); break;
+    case 'shield2': c.fillStyle = '#59624a'; c.beginPath(); c.moveTo(12, 2); c.lineTo(21, 5); c.lineTo(20, 14); c.quadraticCurveTo(17, 20, 12, 22); c.quadraticCurveTo(7, 20, 4, 14); c.lineTo(3, 5); c.closePath(); c.fill(); c.strokeStyle = '#e8b730'; c.lineWidth = 1.4; c.stroke(); c.fillStyle = '#e8b730'; for (const y of [8, 12, 16]) c.fillRect(8, y, 8, 1.6); break;
+    case 'drone': c.strokeStyle = '#c8ccd0'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(3, 9); c.lineTo(21, 9); c.stroke(); c.lineWidth = 1; for (const x of [4, 20]) { c.beginPath(); c.moveTo(x - 3.2, 6.5); c.lineTo(x + 3.2, 6.5); c.stroke(); c.beginPath(); c.moveTo(x, 6.5); c.lineTo(x, 9); c.stroke(); } c.fillStyle = '#59624a'; rrect(c, 7, 7.5, 10, 6.5, 2.4); c.fill(); c.fillStyle = '#ff5038'; c.beginPath(); c.arc(12, 14, 1.7, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,80,56,.7)'; c.setLineDash([1.4, 1.6]); c.beginPath(); c.moveTo(12, 16); c.lineTo(12, 22); c.stroke(); c.setLineDash([]); break;
+    case 'auto': c.strokeStyle = '#e8b730'; c.lineWidth = 2; c.beginPath(); c.arc(12, 12, 8, -1.1, 3.9); c.stroke(); c.fillStyle = '#e8b730'; poly(c, [[14, 1.5], [19.5, 5], [13.5, 8]]); c.fill(); c.fillStyle = '#c8ccd0'; poly(c, [[13, 6.5], [9, 13], [12, 13], [11, 17.5], [15.5, 11], [12.5, 11]]); c.fill(); break;
     case 'repair': c.strokeStyle = '#c8ccd0'; c.lineWidth = 3; c.beginPath(); c.moveTo(6, 18); c.lineTo(15, 9); c.stroke(); c.beginPath(); c.arc(17, 7, 3.6, .2, 4.4); c.stroke(); c.fillStyle = '#6fd24f'; c.fillRect(3, 4, 6, 2); c.fillRect(5, 2, 2, 6); break;
     case 'shield': c.fillStyle = '#7b8087'; c.beginPath(); c.moveTo(12, 2); c.lineTo(20, 5); c.lineTo(19, 14); c.quadraticCurveTo(16, 20, 12, 22); c.quadraticCurveTo(8, 20, 5, 14); c.lineTo(4, 5); c.closePath(); c.fill(); c.strokeStyle = '#ffd45c'; c.lineWidth = 1.2; c.strokeRect(8, 7, 3.5, 3); c.strokeRect(12.5, 7, 3.5, 3); c.strokeRect(10, 11.5, 4, 3); break;
     case 'chute': c.fillStyle = '#e8e2cf'; c.beginPath(); c.moveTo(2, 11); c.bezierCurveTo(3, -1, 21, -1, 22, 11); c.closePath(); c.fill(); c.fillStyle = '#c8372d'; c.beginPath(); c.moveTo(9, 11); c.bezierCurveTo(9, 2, 15, 2, 15, 11); c.closePath(); c.fill(); c.strokeStyle = '#c8ccd0'; c.lineWidth = .6; for (const x of [2, 9, 15, 22]) { c.beginPath(); c.moveTo(x, 11); c.lineTo(12, 20); c.stroke(); } c.fillStyle = '#59624a'; c.fillRect(10, 19, 4, 3); break;

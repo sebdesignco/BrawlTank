@@ -44,12 +44,18 @@ const WEAPON_LIST = [
   { id: 'v2', name: 'V2-Rakete', desc: 'Schwerer Gefechtskopf.', price: 2500, qty: 1, kind: 'he', r: 50, dmg: 90, rocket: true, big: true },
   { id: 'guided', name: 'Lenkflugkörper', desc: 'Sucht im Sinkflug das nächste Ziel.', price: 2200, qty: 1, kind: 'he', r: 26, dmg: 55, rocket: true, guided: true },
   { id: 'laser', name: 'Hochenergielaser', desc: 'Gerader Strahl, brennt durch Gelände. Ladung = Reichweite.', price: 2000, qty: 2, kind: 'laser', r: 3, dmg: 42, noAI: true },
+  { id: 'hail', name: 'Splitterhagel', desc: 'Schleudert beim Einschlag sechs Sprengsätze in alle Richtungen.', price: 2100, qty: 1, kind: 'hail', r: 20, dmg: 30, subs: 6 },
+  { id: 'ring', name: 'Rundumschlag', desc: 'Druckwelle rund um den eigenen Panzer. Ladung = Radius. Kein Eigenschaden.', price: 1700, qty: 1, kind: 'ring', r: 100, dmg: 58, noAI: true },
   { id: 'airstrike', name: 'Luftschlag', desc: 'Rauchmarkierung ruft Jagdbomber.', price: 3000, qty: 1, kind: 'airstrike', r: 20, dmg: 34 },
   { id: 'tsar', name: 'Zar-Bombe', desc: 'AN602. Geh in Deckung.', price: 9000, qty: 1, kind: 'tsar', r: 120, dmg: 220, big: true },
   { id: 'dirt', name: 'Erdwall', desc: 'Schüttet Deckung auf.', price: 400, qty: 3, kind: 'dirt', r: 30, dmg: 0 },
   { id: 'clear', name: 'Räumladung', desc: 'Sprengt Gelände weg. Kein Schaden.', price: 500, qty: 3, kind: 'clear', r: 44, dmg: 0, noAI: true },
+  { id: 'mole', name: 'Wühlmaus', desc: 'Vier Bohrköpfe fräsen Gräben ins Gelände – Stellungen sacken ab.', price: 700, qty: 2, kind: 'mole', r: 5, dmg: 0, noAI: true },
   { id: 'repair', name: 'Feldreparatur', desc: '+40 Panzerung. Kostet keinen Zug.', price: 900, qty: 1, kind: 'item' },
   { id: 'shield', name: 'Reaktivpanzerung', desc: 'Schluckt 60 Schaden. Kostet keinen Zug.', price: 1200, qty: 1, kind: 'item' },
+  { id: 'shield2', name: 'Verbundpanzerung', desc: 'Schluckt 130 Schaden. Kostet keinen Zug.', price: 2300, qty: 1, kind: 'item' },
+  { id: 'drone', name: 'Abfangdrohne', desc: 'Schwebt über dem Panzer und fängt das nächste anfliegende Geschoss ab.', price: 1500, qty: 1, kind: 'item' },
+  { id: 'auto', name: 'Gefechtsautomatik', desc: 'Legt Panzerung und Drohne schon bei Rundenbeginn an – ehe der erste Schuss fällt.', price: 600, qty: 1, kind: 'passive' },
   { id: 'chute', name: 'Fallschirm', desc: 'Verhindert Sturzschaden (automatisch).', price: 500, qty: 2, kind: 'passive' },
   { id: 'fuel', name: 'Treibstoff', desc: '40 Einheiten Diesel zum Verlegen.', price: 400, qty: 40, kind: 'passive' },
 ];
@@ -72,4 +78,5 @@ const THEMES = [
 const AI_NAMES = ['Eisenfaust', 'Wüstenfuchs', 'Stahlwolf', 'Donnerkeil', 'Bulldogge', 'Nordwind', 'Feldmarschall', 'Hammer'];
 const TAUNT_FIRE = ['Feuer frei!', 'Post für dich!', 'Kopf einziehen!', 'Gruß aus der Heimat!', 'Das wird teuer!', 'Nimm das!', 'Jetzt wird’s laut!', 'Zielwasser getrunken!'];
 const TAUNT_DIE = ['Nicht mein Tag …', 'Autsch.', 'Das gibt Revanche!', 'Wer hat das erlaubt?', 'Sagt meiner Werkstatt Bescheid …', 'Ich war’s nicht!', 'Rückzug!'];
+const WALL_NAMES = ['Offen', 'Prallwand', 'Umlauf', 'Beton', 'Zufall'];
 const AI_LEVELS = ['Mensch', 'KI · Rekrut', 'KI · Veteran', 'KI · Elite'];

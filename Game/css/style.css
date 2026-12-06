@@ -201,3 +201,30 @@ body.tablet .ro { min-width: 62px; } body.tablet #btnFire { padding: 6px 26px 0;
 @media (max-height: 420px) { .opts { gap: 5px; } .seg .btn { padding: 5px 2px 3px; } .setupBody { padding: 7px 9px; } }
 #result .sheet, #pause .sheet { overflow-y: auto; touch-action: pan-y; }
 @media (max-height: 420px) { #rTable td { padding: 3px 8px 1px; } #rTable { margin: 4px 10px; } #pause .menuBtns { padding: 8px; gap: 7px; } }
+
+/* Aufstellung: Optionen zweispaltig, damit alles ohne Scrollen aufs iPhone passt */
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; align-content: start; }
+.opt { min-width: 0; } .opt.full { grid-column: 1 / -1; }
+.opts .seg .btn { font-size: 12.5px; letter-spacing: .02em; white-space: nowrap; overflow: hidden; }
+#oCount .btn { font-size: 14px; }
+#plist { flex: 1.15; } .opts { flex: 1; }
+.prow .tk { width: 92px; } .prow .ty { width: 92px; } .prow canvas { width: 56px; height: 29px; }
+@media (max-height: 420px) { .opts { gap: 4px 8px; } }
+
+/* Touch: größere Trefferflächen, als die Tasten optisch sind */
+#btnPause, #btnZoom, #btnSpeed { width: 38px; height: 32px; font-size: 14px; position: relative; }
+#btnPause::after, #btnZoom::after, #btnSpeed::after, #bottom .btn.sq::after { content: ""; position: absolute; inset: -7px -4px; }
+#bottom .btn.sq { position: relative; width: 36px; height: 42px; }
+#money { white-space: nowrap; }
+@media (max-width: 900px) { body:not(.tablet) #bottom { gap: 6px; } body:not(.tablet) .ro { min-width: 40px; } body:not(.tablet) .grp { gap: 3px; padding: 3px; } body:not(.tablet) #btnFire { padding: 4px 13px 0; } }
+#btnSpeed.on { background: linear-gradient(180deg, #ffd873, var(--amber) 45%, var(--amber2)); color: #231a05; }
+#right { gap: 8px; }
+.seg .btn { min-height: 30px; }
+body.tablet #btnPause, body.tablet #btnZoom, body.tablet #btnSpeed { width: 54px; height: 54px; font-size: 22px; }
+body.tablet #bottom .btn.sq { width: 54px; height: 54px; }
+@media (max-height: 420px) { .opts { gap: 3px 8px; } .opt small { font-size: 9.5px; margin-bottom: 1px; line-height: 1.1; } .opts .seg .btn, #oTheme { min-height: 27px; padding: 4px 2px 3px; } }
+.prow .ty { font-size: 11.5px; letter-spacing: .02em; } .prow input { padding-left: 5px; padding-right: 3px; letter-spacing: .02em; }
+#wName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#who > .col:first-of-type { min-width: 0; overflow: hidden; flex: 0 1 auto; } #whoName { overflow: hidden; text-overflow: ellipsis; }
+body:not(.tablet) #btnWeapon small { display: none; }
+body:not(.tablet) #wName { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 13px; line-height: 1.05; }

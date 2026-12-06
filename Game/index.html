@@ -21,7 +21,7 @@
     <div id="who"><i id="whoChip"></i><div class="col"><b id="whoName"></b><small id="whoTank"></small></div>
       <div class="col"><div id="hpBar" class="bar"><span></span></div><small id="hpTxt"></small></div></div>
     <div id="mid"><small id="roundTxt"></small><div id="wind"><span id="windL"></span><b id="windTxt"></b><span id="windR"></span></div></div>
-    <div id="right"><b id="money"></b><button id="btnZoom" class="btn sq">⤢</button><button id="btnPause" class="btn sq">II</button></div>
+    <div id="right"><b id="money"></b><button id="btnSpeed" class="btn sq" aria-label="Zeitraffer">1×</button><button id="btnZoom" class="btn sq">⤢</button><button id="btnPause" class="btn sq">II</button></div>
   </div>
   <div id="roster"></div>
   <div id="banner"></div>
@@ -56,13 +56,15 @@
     <div class="setupBody">
       <div id="plist"></div>
       <div class="opts">
-        <div class="opt"><small>KOMMANDANTEN</small><div class="seg" id="oCount"></div></div>
+        <div class="opt full"><small>KOMMANDANTEN</small><div class="seg" id="oCount"></div></div>
         <div class="opt"><small>RUNDEN</small><div class="seg" id="oRounds"></div></div>
-        <div class="opt"><small>WIND</small><div class="seg" id="oWind"></div></div>
-        <div class="opt"><small>ZUGFOLGE</small><div class="seg" id="oSync"></div></div>
-        <div class="opt"><small>FELDGRENZE</small><div class="seg" id="oWalls"></div></div>
         <div class="opt"><small>STARTKAPITAL</small><div class="seg" id="oMoney"></div></div>
-        <div class="opt"><small>SCHAUPLATZ</small><button class="btn wide" id="oTheme"></button></div>
+        <div class="opt"><small>WIND</small><div class="seg" id="oWind"></div></div>
+        <div class="opt"><small>WIND WECHSELT JE</small><div class="seg" id="oWindFix"></div></div>
+        <div class="opt"><small>ZUGFOLGE</small><div class="seg" id="oSync"></div></div>
+        <div class="opt"><small>ARSENAL</small><div class="seg" id="oStock"></div></div>
+        <div class="opt full"><small>FELDGRENZE</small><div class="seg" id="oWalls"></div></div>
+        <div class="opt full"><small>SCHAUPLATZ</small><button class="btn wide" id="oTheme"></button></div>
       </div>
     </div>
   </div>
@@ -101,9 +103,12 @@
       <p><b>Panzerung und Ladung.</b> Je schwerer ein Panzer beschädigt ist, desto kleiner die größte Treibladung, die er noch verschießen kann.</p>
       <p><b>Flugbahn.</b> Geschosse ziehen eine Leuchtspur. Deine letzte Flugbahn bleibt gestrichelt stehen – so schießt du dich ein.</p>
       <p><b>Napalm.</b> Brennt als zähe Flüssigkeit: füllt Krater und Senken, läuft über und fließt hangabwärts. Wer tiefer steht, lebt gefährlich.</p>
-      <p><b>Feldgrenze.</b> Offen: Geschosse verlassen das Feld. Prallwand: sie prallen am Rand zurück. Umlauf: sie kommen auf der anderen Seite wieder herein.</p>
+      <p><b>Feldgrenze.</b> Offen: Geschosse verlassen das Feld. Prallwand: sie prallen am Rand zurück. Umlauf: sie kommen auf der anderen Seite wieder herein. Beton: sie detonieren an der Wand. Zufall: jede Runde eine andere Grenze.</p>
+      <p><b>Abwehr.</b> Reaktiv- und Verbundpanzerung schlucken Schaden, bevor die Wanne leidet. Die Abfangdrohne schwebt über dem Panzer und stürzt sich auf das erste Geschoss, das ihr zu nahe kommt – danach ist sie verbraucht, und eine Explosion in ihrer Nähe holt sie ebenfalls vom Himmel. Mit der Gefechtsautomatik stehen Panzerung und Drohne schon bei Rundenbeginn.</p>
+      <p><b>Sondermunition.</b> Der Splitterhagel schleudert beim Einschlag sechs Sprengsätze in alle Richtungen. Die Wühlmaus fräst vom Einschlag aus Gräben nach beiden Seiten und lässt Stellungen absacken. Der Rundumschlag ist eine Druckwelle um den eigenen Panzer – die Ladung bestimmt den Radius, das Gelände bleibt stehen.</p>
+      <p><b>Zeitraffer.</b> Über <i>1×</i> oben rechts laufen Flugphasen und KI-Züge mit doppeltem oder vierfachem Tempo. Beim eigenen Zielen gilt immer Normaltempo.</p>
       <p><b>Gelände.</b> Jeder Einschlag reißt einen Krater. Wem der Boden wegbricht, der stürzt – und nimmt Schaden, sofern kein Fallschirm an Bord ist.</p>
-      <p><b>Depot.</b> Zwischen den Runden wird eingekauft: von der 8,8-cm-Granate über Napalm und Katjuscha-Salven bis zur Zar-Bombe. Der Lenkflugkörper sucht sich im Sinkflug selbst das nächste Ziel, der Hochenergielaser schießt schnurgerade durch Hügel hindurch (Ladung = Reichweite), die Räumladung sprengt Deckung weg, ohne Schaden anzurichten. Feldreparatur und Reaktivpanzerung kosten keinen Zug. Auf nicht ausgegebenen Sold gibt es 5 % Zinsen pro Runde.</p>
+      <p><b>Depot.</b> Vor der ersten und zwischen den Runden wird eingekauft – mit Arsenal „Alles“ entfällt das Depot, jeder hat jede Runde volle Munition und je zwei Abwehrmittel an Bord: von der 8,8-cm-Granate über Napalm und Katjuscha-Salven bis zur Zar-Bombe. Der Lenkflugkörper sucht sich im Sinkflug selbst das nächste Ziel, der Hochenergielaser schießt schnurgerade durch Hügel hindurch (Ladung = Reichweite), die Räumladung sprengt Deckung weg, ohne Schaden anzurichten. Feldreparatur und Reaktivpanzerung kosten keinen Zug. Auf nicht ausgegebenen Sold gibt es 5 % Zinsen pro Runde.</p>
       <p><b>Verlegen.</b> Mit Diesel im Tank per <i>◀ ▶</i> die Stellung wechseln. Steile Hänge schafft die Kette nicht.</p>
     </div></div>
 </div>

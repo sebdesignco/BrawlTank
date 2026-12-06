@@ -3,7 +3,8 @@
 const SFX = {
   ctx: null, on: true, master: null, noiseBuf: null,
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    this.unmute();
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { }); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
@@ -13,8 +14,24 @@ const SFX = {
     const n = this.ctx.sampleRate * 2, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     this.noiseBuf = b;
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { });
   },
-  ok() { return this.on && this.ctx && !(window.S && S.demo); },
+  /* iOS: WebAudio verstummt bei Stummschalter am Gerät. Wiedergabe-Kategorie setzen bzw. stille Audiospur anstoßen. */
+  unmute() {
+    if (this.unmuted) return;
+    try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; this.unmuted = true; return; } } catch (e) { }
+    try {
+      if (!this.el) {
+        const n = 2205, buf = new Uint8Array(44 + n), v = new DataView(buf.buffer), wr = (o, t) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i); };
+        wr(0, 'RIFF'); v.setUint32(4, 36 + n, true); wr(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, 22050, true); v.setUint32(28, 22050, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); wr(36, 'data'); v.setUint32(40, n, true); buf.fill(128, 44);
+        let bin = ''; for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+        const el = this.el = new Audio('data:audio/wav;base64,' + btoa(bin)); el.loop = true; el.setAttribute('playsinline', ''); el.volume = .01;
+      }
+      const pr = this.el.play(); if (pr) pr.then(() => { this.unmuted = true; }).catch(() => { });
+    } catch (e) { }
+  },
+  ok() { return this.on && this.ctx && (this.ui || !(typeof S !== 'undefined' && S.demo)); },   // Demo-Gefecht hinter dem Menü bleibt stumm
   noise(dur, f0, f1, vol, type = 'lowpass', delay = 0) {
     if (!this.ok()) return;
     const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
@@ -42,10 +59,10 @@ const SFX = {
   },
   burn() { this.noise(1.2, 1500, 500, .25, 'bandpass'); },
   thud() { this.tone(.15, 90, 40, .6); this.noise(.1, 600, 100, .3); },
-  click() { this.tone(.04, 1400, 900, .15, 'square'); },
-  tick() { this.tone(.02, 700, 600, .06, 'square'); },
-  buy() { this.tone(.08, 660, 660, .2, 'triangle'); this.tone(.12, 990, 990, .2, 'triangle', .08); },
-  deny() { this.tone(.15, 160, 110, .25, 'sawtooth'); },
+  click() { this.ui = 1; this.tone(.04, 1400, 900, .15, 'square'); this.ui = 0; },
+  tick() { this.ui = 1; this.tone(.02, 700, 600, .06, 'square'); this.ui = 0; },
+  buy() { this.ui = 1; this.tone(.08, 660, 660, .2, 'triangle'); this.tone(.12, 990, 990, .2, 'triangle', .08); this.ui = 0; },
+  deny() { this.ui = 1; this.tone(.15, 160, 110, .25, 'sawtooth'); this.ui = 0; },
   plane() { this.tone(2.6, 95, 70, .35, 'sawtooth'); this.tone(2.6, 142, 104, .2, 'sawtooth'); },
   win() { [392, 523, 659, 784].forEach((f, i) => this.tone(.25, f, f, .25, 'triangle', i * .13)); },
   turn() { this.tone(.06, 520, 520, .12, 'triangle'); this.tone(.1, 780, 780, .12, 'triangle', .07); },

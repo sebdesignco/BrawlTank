@@ -17,7 +17,8 @@ const UI = {
     try { this.cfg = JSON.parse(localStorage.getItem('brawltank.cfg')); SFX.on = localStorage.getItem('brawltank.sound') !== '0'; } catch (e) { }
     if (!this.cfg || !this.cfg.players || this.cfg.players.length !== COLORS.length) this.cfg = this.defaults();
     this.resize(); window.addEventListener('resize', () => this.resize());
-    for (const ev of ['pointerdown', 'touchend', 'click']) document.addEventListener(ev, () => SFX.init(), { passive: true });
+    for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(ev, () => SFX.init(), { passive: true, capture: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && SFX.ctx && SFX.ctx.state !== 'running') SFX.ctx.resume().catch(() => { }); });
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     if (window.visualViewport) visualViewport.addEventListener('resize', () => this.resize());
     window.addEventListener('hashchange', () => { this.resize(); if (S.demo) this.toMenu(); });

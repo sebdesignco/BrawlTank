@@ -2,7 +2,7 @@
 /* ===== BrawlTank – Spiellogik ===== */
 const V = { cw: 0, ch: 0, sc0: 1, dpr: 1, hudT: 0, hudB: 0 };
 const S = {
-  players: [], projectiles: [], particles: [], fires: [], planes: [], timers: [], texts: [], blasts: [], props: [], scorch: [], clouds: [],
+  players: [], projectiles: [], particles: [], fires: [], planes: [], timers: [], texts: [], blasts: [], fx: [], props: [], scorch: [], clouds: [],
   phase: 'idle', demo: false, W: 850, h: null, wind: 0, cur: null, time: 0, shake: 0, flash: 0, terrainDirty: true, theme: THEMES[0],
 };
 
@@ -70,7 +70,7 @@ function startRound() {
   S.W = TABLET ? tabletWorldW() : 1100 + 180 * S.players.length;
   S.dirty = null;
   genTerrain();
-  for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'scorch']) S[k].length = 0;
+  for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch']) S[k].length = 0;
   const n = S.players.length, slots = shuffle(S.players.map((_, i) => i));
   S.players.forEach((p, i) => {
     const seg = (S.W - 80) / n;
@@ -184,11 +184,12 @@ function explode(x, y, r, dmg, owner, opt = {}) {
     if (d < reach && dmg > 0) damage(t, dmg * Math.min(1, 1.15 - d / reach), owner);
   }
   S.blasts.push({ x, y, r, t: 0, dur: .35 + r * .006, nuke: opt.nuke });
-  const n = Math.min(70, 10 + r * 1.1), soil = S.theme.soil;
+  S.fx.push(opt.nuke ? { x, y, r, t: 0, dur: 6.5, nuke: true } : { x, y, r, t: 0, dur: .95 + r * .012, flip: Math.random() < .5 });
+  const n = Math.min(50, 8 + r * .8), soil = S.theme.soil;
   for (let i = 0; i < n; i++) {
     const a = rnd(0, Math.PI * 2), sp = rnd(.2, 1) * (40 + r * 3);
-    addP('fire', x + Math.cos(a) * r * .3, y + Math.sin(a) * r * .3, Math.cos(a) * sp * .5, Math.sin(a) * sp * .5 - 20, rnd(.25, .6), rnd(r * .12, r * .3));
-    if (i % 2) addP('smoke', x + rnd(-r, r) * .6, y + rnd(-r, r) * .5, rnd(-18, 18), rnd(-45, -8), rnd(1, 2.4), rnd(r * .18, r * .4));
+    if (i % 4 === 0) addP('fire', x + Math.cos(a) * r * .3, y + Math.sin(a) * r * .3, Math.cos(a) * sp * .5, Math.sin(a) * sp * .5 - 20, rnd(.25, .6), rnd(r * .12, r * .3));
+    if (i % 5 === 0) addP('smoke', x + rnd(-r, r) * .6, y + rnd(-r, r) * .5, rnd(-18, 18), rnd(-45, -8), rnd(1, 2.4), rnd(r * .18, r * .4));
     addP('debris', x, y, Math.cos(a) * sp, -Math.abs(Math.sin(a)) * sp * 1.3, rnd(.7, 1.8), rnd(.6, 1.7), pick(soil));
     if (i % 3 === 0) addP('spark', x, y, Math.cos(a) * sp * 1.6, Math.sin(a) * sp * 1.6 - 40, rnd(.3, .8), 1);
   }
@@ -242,6 +243,7 @@ function update(dt) {
   updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
 
   for (let i = S.blasts.length - 1; i >= 0; i--) if ((S.blasts[i].t += dt) > S.blasts[i].dur) S.blasts.splice(i, 1);
+  for (let i = S.fx.length - 1; i >= 0; i--) if ((S.fx[i].t += dt) > S.fx[i].dur) S.fx.splice(i, 1);
   for (let i = S.texts.length - 1; i >= 0; i--) if ((S.texts[i].t += dt) > 1.4) S.texts.splice(i, 1);
   S.shake *= Math.pow(.02, dt); S.flash = Math.max(0, S.flash - dt * .7);
   updateCamera(dt);
@@ -334,12 +336,6 @@ function impact(p, tank, ground) {
 function nuke(x, y, w, o) {
   S.flash = 1.6; S.shake = 34; SFX.nuke(); haptic('heavy');
   explode(x, y, w.r, w.dmg, o, { nuke: true, silent: true });
-  // Pilzwolke
-  for (let i = 0; i < 90; i++) S.timers.push({ t: i * .028, fn: () => {
-    const k = i / 90;
-    addP('mush', x + rnd(-10, 10), y - k * 20, rnd(-8, 8), -rnd(60, 95), rnd(2.4, 3.6), rnd(12, 20));
-    if (k > .35) addP('mush', x + rnd(-1, 1) * (20 + k * 40), y - 150 - k * 40 + rnd(-12, 12), rnd(-22, 22), rnd(-14, 2), rnd(2.5, 4), rnd(16, 26));
-  } });
   for (let i = 0; i < 60; i++) addP('smoke', x + rnd(-1, 1) * w.r, groundAt(clamp(x + rnd(-1, 1) * w.r, 0, S.W)), rnd(-120, 120), rnd(-30, 0), rnd(2, 4), rnd(8, 16));
 }
 

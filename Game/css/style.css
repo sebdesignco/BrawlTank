@@ -195,3 +195,4 @@ body.tablet #wName { font-size: 17px; line-height: 1.05; }
 body.tablet #btnWeapon .col { flex: 1; }
 #btnWeapon .col { overflow: hidden; } #wAmmo { flex: none; padding-left: 6px; }
 body.tablet #who .col { flex: none; } body.tablet #whoName { font-size: 23px; }
+body.tablet .ro { min-width: 62px; } body.tablet #btnFire { padding: 6px 26px 0; } body.tablet #wName { font-size: 16px; } body.tablet #bottom { gap: 10px; }

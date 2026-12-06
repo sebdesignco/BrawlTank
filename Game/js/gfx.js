@@ -17,7 +17,7 @@ function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x 
 
 /* ---------- Assets ---------- */
 function loadAssets(onProgress) {
-  const files = { plane: 'plane.png', keyart: 'keyart.jpg' };
+  const files = { plane: 'plane.png', keyart: 'keyart.jpg', fx_boom: 'fx_boom.webp', fx_nuke: 'fx_nuke.webp' };
   for (const t of TANKS) { files['tank_' + t.id] = `tank_${t.id}.png`; files['gun_' + t.id] = `tank_${t.id}_gun.png`; }
   for (const n of Object.keys(SPRITE_META.props)) files['prop_' + n] = `prop_${n}.png`;
   for (const th of THEMES) { files['bg_' + th.id] = `bg_${th.id}.jpg`; files['soil_' + th.soilTex] = `soil_${th.soilTex}.jpg`; }
@@ -239,6 +239,7 @@ function render() {
 
   for (const p of S.players) if (p.alive) drawTank(c, p);
   for (const p of S.projectiles) drawProjectile(c, p);
+  drawFx(c);
   drawParticles(c);
   for (const bl of S.blasts) {
     const k = bl.t / bl.dur, r = bl.r * (.35 + .75 * Math.sqrt(k));
@@ -256,6 +257,25 @@ function render() {
   const vg = c.createRadialGradient(V.cw / 2, V.ch / 2, V.ch * .45, V.cw / 2, V.ch / 2, V.cw * .62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.4)');
   c.fillStyle = vg; c.fillRect(0, 0, V.cw, V.ch);
   if (TABLET) drawOffscreen(c); else if (!S.demo) drawMinimap(c);
+}
+
+/* Gemalte Explosions-Animationen (Sprite-Sheets): Bilder weich überblenden */
+function drawFx(c) {
+  for (const f of S.fx) {
+    const nk = f.nuke, im = nk ? IMG.fx_nuke : IMG.fx_boom; if (!im || !im.naturalWidth) continue;
+    const cols = 4, n = nk ? 8 : 16, cw = im.naturalWidth / cols, ch = im.naturalHeight / (n / cols);
+    const k = f.t / f.dur, q = Math.min(n - 1.001, (nk ? Math.pow(k, .75) : Math.pow(k, .8)) * (n - 1)), i = q | 0, fr = q - i;
+    const w = nk ? 270 : f.r * 3.6, h = w * ch / cw, ax = .5, ay = nk ? .885 : .68;
+    c.save(); c.translate(f.x, nk ? Math.max(f.y, groundAt(f.x)) + 4 : f.y); if (f.flip) c.scale(-1, 1);
+    const fade = nk ? Math.min(1, (1 - k) * 4) : 1;
+    for (const [j, a] of [[i, 1 - fr], [i + 1, fr]]) {
+      if (j >= n || a <= .01) continue;
+      c.globalAlpha = (j === i ? 1 : a) * fade * (j === i && i + 1 >= n ? 1 - fr : 1);
+      c.drawImage(im, (j % cols) * cw, ((j / cols) | 0) * ch, cw, ch, -w * ax, -h * ay, w, h);
+    }
+    c.restore();
+  }
+  c.globalAlpha = 1;
 }
 
 const puffs = {};

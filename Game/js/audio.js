@@ -20,7 +20,7 @@ const SFX = {
   },
   /* Aufgenommene Klänge (assets/snd). Solange eine Datei fehlt oder noch lädt, springt die Synthese unten ein. */
   buf: {}, last: {}, loops: {}, want: null, cur: null,
-  FILES: ['shot1', 'shot2', 'rocket', 'whistle', 'rocketfly', 'boom_s1', 'boom_s2', 'boom_l1', 'boom_l2', 'nuke', 'burn', 'plane', 'drive', 'clang', 'wreck', 'laser', 'thud', 'win', 'mus_menu', 'mus_battle'],
+  FILES: ['shot1', 'shot2', 'rocket', 'fly_shell', 'fly_heavy', 'fly_rocket', 'fly_missile', 'fly_bomb', 'fly_tumble', 'fly_light', 'boom_s1', 'boom_s2', 'boom_l1', 'boom_l2', 'nuke', 'burn', 'plane', 'drive', 'clang', 'wreck', 'laser', 'thud', 'win', 'mus_menu', 'mus_battle'],
   load() {
     for (const n of this.FILES) fetch('assets/snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no)))
       .then(b => { this.buf[n] = b; if (n === 'mus_' + this.want) this.music(this.want); }).catch(() => { });
@@ -53,15 +53,23 @@ const SFX = {
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = .05; s.loopEnd = b.duration - .12;
     g.gain.value = 0; g.gain.setTargetAtTime(name === 'menu' ? .5 : .28, t, .5); s.connect(g); g.connect(this.mus); s.start(); this.cur = { s, g, name };
   },
+  FLY: ['fly_shell', 'fly_heavy', 'fly_rocket', 'fly_missile', 'fly_bomb', 'fly_tumble', 'fly_light'],
+  flyKey(w) {
+    if (w.guided) return 'fly_missile'; if (w.rocket) return 'fly_rocket';
+    switch (w.kind) {
+      case 'tsar': case 'airstrike': return 'fly_bomb';
+      case 'bunker': case 'cluster': return 'fly_heavy';
+      case 'napalm': case 'roller': case 'ring': case 'clear': case 'mole': return 'fly_tumble';
+      case 'hail': case 'bounce': return 'fly_light';
+    }
+    return w.r >= 28 ? 'fly_heavy' : 'fly_shell';
+  },
   /* Jedes Bild: Fluggeräusche zu den Geschossen in der Luft und Fahrgeräusch */
   frame() {
     if (!this.ctx || typeof S === 'undefined') return;
     const live = this.ok() && S.phase !== 'menu', air = live ? S.projectiles.filter(p => !p.bomblet && !p.mole && !p.roll && !p.dig) : [];
-    const rk = air.find(p => p.w.rocket);
-    this.loop('rocketfly', !!rk, .5, rk ? clamp(Math.hypot(rk.vx, rk.vy) / 320, .8, 1.35) : 1);
-    const sh = air.filter(p => !p.w.rocket);
-    if (!sh.length) { if (this.wh) { this.fade(this.wh, .12); this.wh = null; } }
-    else if (!this.wh) { const p = sh.find(q => q.vy > -40 && !q.wh); if (p) { p.wh = 1; const v = this.play('whistle', .55, clamp(1.45 - p.w.r / 90, .9, 1.4)); if (v && v.s) { this.wh = v; v.s.onended = () => { if (this.wh === v) this.wh = null; }; } } }
+    const p = air[0], k = p ? this.flyKey(p.w) : null, sp = p ? Math.hypot(p.vx, p.vy) : 0;   // Tonhöhe folgt der Geschwindigkeit
+    for (const n of this.FLY) this.loop(n, n === k, k === 'fly_light' ? .4 : .55, clamp(.72 + sp / 520, .8, 1.4));
     this.loop('drive', live && performance.now() - (this.driveT || 0) < 140, .6);
   },
   /* iOS: WebAudio verstummt bei Stummschalter am Gerät. Wiedergabe-Kategorie setzen bzw. stille Audiospur anstoßen. */

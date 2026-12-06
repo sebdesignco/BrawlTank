@@ -83,9 +83,9 @@ function startRound() {
   S.traces = []; S.dry = 0; S.players.forEach(p => { p.drone = null; });
   for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch', 'beams']) S[k].length = 0;
   const n = S.players.length, slots = shuffle(S.players.map((_, i) => i));
+  const xs = []; for (let gap = (S.W - 120) / n * .5; xs.length < n; gap *= .9) { xs.length = 0; for (let k = 0; k < 400 && xs.length < n; k++) { const x = Math.round(rnd(60, S.W - 60)); if (xs.every(q => Math.abs(q - x) >= gap)) xs.push(x); } }
   S.players.forEach((p, i) => {
-    const seg = (S.W - 80) / n;
-    p.x = Math.round(40 + seg * (slots[i] + .5) + rnd(-seg * .22, seg * .22));
+    p.x = xs[i];
     const gy = S.h[p.x];
     for (let x = p.x - 10; x <= p.x + 10; x++) if (x >= 0 && x <= S.W) S.h[x] = gy + (S.h[x] - gy) * clamp((Math.abs(x - p.x) - 7) / 3, 0, 1);
     Object.assign(p, {
@@ -107,7 +107,8 @@ function startRound() {
   }
   const wm = [0, 5, 10][S.cfg.wind];
   S.wind = Math.round(rnd(-wm, wm));
-  S.order = shuffle(S.players.map((_, i) => i)); S.turnPos = -1; S.cur = null;
+  { const n = S.players.length, k = S.demo ? 0 : (S.round - 1) % n; S.order = S.players.map((_, i) => (i + k) % n); }   // feste Folge, jede Runde beginnt der Nächste
+  S.turnPos = -1; S.cur = null;
   S.phase = 'intro'; S.flash = 0; S.shake = 0; S.terrainDirty = true;
   S.timers.push({ t: S.demo ? .5 : 1.6, fn: nextTurn });
   CAM.focusX = S.W / 2; snapCamera();
@@ -366,13 +367,13 @@ function stepProjectile(p, dt) {
     if (hitTank(p, null) || p.rollT > 5 || (p.rollT > .5 && Math.abs(p.vx) < 5) || p.x < 1 || p.x > S.W - 1) { explode(p.x, p.y, w.r, w.dmg, p.owner); return true; }
     return false;
   }
-  if (w.guided && !p.spent && p.t > .45 && (p.homing || p.vy > -20)) {                // Lenkflugkörper: im Sinkflug aufs nächste Ziel eindrehen
-    let tg = p.tg; if (!tg || !tg.alive) { let bd = 1e9; tg = null; for (const t of S.players) if (t.alive && t !== p.owner) { const q = Math.hypot(t.x - p.x, t.y - p.y); if (q < bd) { bd = q; tg = t; } } p.tg = tg; }
+  if (w.guided && !p.spent && p.t > .45 && (p.homing || p.vy > -20)) {                // Lenkflugkörper: Suchkopf erfasst nur Ziele in der Nähe und dreht träge ein
+    let tg = p.tg; if (!tg || !tg.alive) { let bd = 1e9; tg = null; for (const t of S.players) if (t.alive && t !== p.owner) { const q = Math.hypot(t.x - p.x, t.y - p.y); if (q < bd) { bd = q; tg = t; } } if (bd > 150) tg = null; p.tg = tg; }
     if (tg) {
       const sp = Math.max(170, Math.hypot(p.vx, p.vy)), cur = Math.atan2(p.vy, p.vx), W = S.W, gx = S.walls === 2 ? ((tg.x - p.x + 1.5 * W) % W + W) % W - W / 2 : tg.x - p.x, want = Math.atan2(tg.y - 5 - p.y, gx);
       let df = want - cur; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI;
-      const na = cur + clamp(df, -2.1 * dt, 2.1 * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; p.homing = true;
-      if ((p.homeT = (p.homeT || 0) + dt) > 4) { p.homing = false; p.spent = true; }   // Treibstoff alle: ab jetzt ballistisch
+      const na = cur + clamp(df, -1.3 * dt, 1.3 * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; p.homing = true;
+      if ((p.homeT = (p.homeT || 0) + dt) > 1.6) { p.homing = false; p.spent = true; }   // Treibstoff alle: ab jetzt ballistisch
     }
   }
   if (!p.homing) { p.vy += GRAV * dt; if (!p.noWind) p.vx += S.wind * WIND_K * dt; }

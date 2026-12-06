@@ -8,14 +8,14 @@ const UI = {
   cfg: null,
 
   defaults() {
-    return { rounds: 5, wind: 1, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 0, money: 50000, theme: 'random', count: 2,
-      players: COLORS.map((c, i) => ({ name: i === 0 ? 'Spieler 1' : AI_NAMES[i - 1], ai: i === 0 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id, por: (i + 7) % 8 })) };
+    return { rounds: 5, wind: 1, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 0, money: 50000, theme: 'random', count: 4, v: 2,
+      players: COLORS.map((c, i) => ({ name: NAMES[i] || AI_NAMES[i - 4], ai: i < 4 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id, por: (i + 7) % 8 })) };
   },
 
   init() {
     cv = $('cv'); ctx = cv.getContext('2d'); $('ver').textContent = $('loadVer').textContent = 'Version ' + VERSION;
     try { this.cfg = JSON.parse(localStorage.getItem('brawltank.cfg')); SFX.on = localStorage.getItem('brawltank.sound') !== '0'; } catch (e) { }
-    if (!this.cfg || !this.cfg.players || this.cfg.players.length !== COLORS.length) this.cfg = this.defaults();
+    if (!this.cfg || !this.cfg.players || this.cfg.players.length !== COLORS.length || this.cfg.v !== 2) this.cfg = this.defaults();
     this.resize(); window.addEventListener('resize', () => this.resize());
     for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(ev, () => SFX.init(), { passive: true, capture: true });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && SFX.ctx && SFX.ctx.state !== 'running') SFX.ctx.resume().catch(() => { }); });

@@ -199,7 +199,7 @@ function fireLaser(p, w) {
     }
   }
   segs.push([sx, sy, x, y]);
-  S.beams.push({ segs, t: 0, dur: .7 }); S.timers.push({ t: .8, fn: () => { } });
+  SFX.laser(); S.beams.push({ segs, t: 0, dur: .7 }); S.timers.push({ t: .8, fn: () => { } });
   p.recoil = .4; S.flash = Math.max(S.flash, .15);
   SFX.tone(.6, 1900, 240, .5, 'sawtooth'); SFX.noise(.5, 6000, 1500, .3, 'highpass'); haptic('medium');
 }
@@ -212,7 +212,7 @@ function launch(p, w, spread, lead) {
   p.recoil = 1;
   for (let i = 0; i < 10; i++) addP('fire', m.x, m.y, Math.cos(a) * rnd(20, 90) + rnd(-15, 15), -Math.sin(a) * rnd(20, 90) + rnd(-15, 15), rnd(.1, .25), rnd(2, 4));
   for (let i = 0; i < 6; i++) addP('smoke', m.x, m.y, Math.cos(a) * rnd(5, 30), -Math.sin(a) * rnd(5, 30) - 5, rnd(.5, 1.1), rnd(2, 4));
-  w.rocket ? SFX.rocket() : SFX.shot(w.big); if (w.rocket) SFX.shot();
+  w.rocket ? SFX.rocket() : SFX.shot(w.big);
   haptic(w.big ? 'heavy' : 'medium');
 }
 
@@ -275,7 +275,7 @@ function damage(t, amt, owner, pierce) {
   amt = Math.round(amt); if (amt <= 0) return;
   if (t.shield > 0 && pierce) { t.shield = 0; floatText(t.x, t.y - 34, 'PANZERUNG ZERSTÖRT', '#ffd45c'); }
   if (t.shield > 0) {                                       // Panzerung schluckt einen festen Anteil jedes Treffers, bis sie verbraucht ist
-    const a = Math.min(amt * t.shFrac, t.shield); t.shield -= a; amt = Math.round(amt - a);
+    const a = Math.min(amt * t.shFrac, t.shield); t.shield -= a; if (a > 2) SFX.clang(); amt = Math.round(amt - a);
     if (t.shield < 20) { t.shield = 0; floatText(t.x, t.y - 34, 'PANZERUNG ZERSTÖRT', '#ffd45c'); }
     else floatText(t.x, t.y - 26, 'PANZERUNG −' + Math.round(a), '#ffd45c');
     if (amt <= 0) return;
@@ -292,7 +292,7 @@ function earn(p, m) { p.money = Math.max(0, p.money + m); p.score += m; }
 const bounty = t => t.ai ? [0, 10000, 20000, 30000][t.ai] : 40000;   // Kopfgeld nach Stärke des Gegners
 
 function killTank(t) {
-  t.alive = false; t.dying = 0; t.hp = 0;
+  t.alive = false; t.dying = 0; t.hp = 0; SFX.wreck();
   const k = t.lastHitBy;
   if (k && k !== t && k.alive !== undefined) { const b = bounty(t); earn(k, b); k.kills++; k.roundKills++; floatText(k.x, k.y - 34, 'ABSCHUSS +' + fmt(b), '#ffd45c'); }
   else if (k === t) { earn(t, -10000); floatText(t.x, t.y - 34, 'EIGENTOR −10.000', '#ff5a44'); }
@@ -313,7 +313,7 @@ function update(dt) {
   const steps = 4, sdt = dt / steps;
   for (let s = 0; s < steps; s++) for (let i = S.projectiles.length - 1; i >= 0; i--) if (stepProjectile(S.projectiles[i], sdt)) S.projectiles.splice(i, 1);
 
-  updateDrones(dt); updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
+  SFX.frame(); updateDrones(dt); updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
 
   for (let i = S.blasts.length - 1; i >= 0; i--) { const bl = S.blasts[i]; bl.t += dt; growBlast(bl); if (bl.t > bl.dur) S.blasts.splice(i, 1); }
   for (let i = S.fx.length - 1; i >= 0; i--) if ((S.fx[i].t += dt) > S.fx[i].dur) S.fx.splice(i, 1);
@@ -606,7 +606,7 @@ function moveTank(p, dir, dt) {
   const step = 24 * dt, nx = clamp(p.x + dir * step, 12, S.W - 12);
   if (tankGround(nx) < p.y - step * 2.2 - .7) return false;      // zu steil
   if (S.players.some(q => q !== p && q.alive && Math.abs(q.x - nx) < 24 && Math.abs(q.x - nx) < Math.abs(q.x - p.x))) return false;
-  p.inv.fuel = Math.max(0, p.inv.fuel - Math.abs(nx - p.x)); p.x = nx;
+  p.inv.fuel = Math.max(0, p.inv.fuel - Math.abs(nx - p.x)); p.x = nx; SFX.driveT = performance.now();
   const gy = tankGround(nx); if (gy < p.y) p.y = gy;
   if (Math.random() < dt * 20) addP('smoke', p.x - dir * 12, p.y - 2, -dir * rnd(5, 15), rnd(-10, -2), rnd(.4, .8), rnd(1.5, 3));
   return true;

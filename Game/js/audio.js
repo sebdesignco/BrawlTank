@@ -15,6 +15,54 @@ const SFX = {
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     this.noiseBuf = b;
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { });
+    this.mus = this.ctx.createGain(); this.mus.gain.value = 0; this.mus.connect(this.ctx.destination);
+    this.load();
+  },
+  /* Aufgenommene Klänge (assets/snd). Solange eine Datei fehlt oder noch lädt, springt die Synthese unten ein. */
+  buf: {}, last: {}, loops: {}, want: null, cur: null,
+  FILES: ['shot1', 'shot2', 'rocket', 'whistle', 'rocketfly', 'boom_s1', 'boom_s2', 'boom_l1', 'boom_l2', 'nuke', 'burn', 'plane', 'drive', 'clang', 'wreck', 'laser', 'thud', 'win', 'mus_menu', 'mus_battle'],
+  load() {
+    for (const n of this.FILES) fetch('assets/snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no)))
+      .then(b => { this.buf[n] = b; if (n === 'mus_' + this.want) this.music(this.want); }).catch(() => { });
+  },
+  play(n, vol = 1, rate = 1, delay = 0) {
+    if (!this.ok()) return true;
+    const b = this.buf[n]; if (!b) return false;
+    const c = this.ctx, t = c.currentTime + delay; if (t - (this.last[n] || -1) < .05) return true; this.last[n] = t;
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol;
+    s.connect(g); g.connect(this.master); s.start(t); return { s, g };
+  },
+  fade(v, dur = .15) { if (!v || !v.g) return; const t = this.ctx.currentTime; try { v.g.gain.setTargetAtTime(0, t, dur / 3); v.s.stop(t + dur + .1); } catch (e) { } },
+  /* Dauerton, solange on gilt (Kettenrasseln, Raketentriebwerk) */
+  loop(n, on, vol = 1, rate = 1) {
+    let v = this.loops[n];
+    if (on && !v && this.ok() && this.buf[n]) {
+      const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), b = this.buf[n]; s.buffer = b; s.loop = true; s.loopStart = .06; s.loopEnd = b.duration - .08;
+      g.gain.value = 0; g.gain.setTargetAtTime(vol, c.currentTime, .04); s.connect(g); g.connect(this.master); s.start(0, .06); v = this.loops[n] = { s, g };
+    }
+    if (v && on) v.s.playbackRate.value = rate;
+    if (v && !on) { this.fade(v, .2); this.loops[n] = null; }
+  },
+  /* Musik: 'menu', 'battle' oder null. Startet, sobald Ton erlaubt und die Datei geladen ist. */
+  music(name) {
+    this.want = name; if (!this.ctx) return;
+    const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(this.on ? 1 : 0, t, .2);
+    if (this.cur && this.cur.name === name) return;
+    if (this.cur) { this.fade(this.cur, 1.2); this.cur = null; }
+    const b = name && this.buf['mus_' + name]; if (!b) return;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = .05; s.loopEnd = b.duration - .12;
+    g.gain.value = 0; g.gain.setTargetAtTime(name === 'menu' ? .5 : .28, t, .5); s.connect(g); g.connect(this.mus); s.start(); this.cur = { s, g, name };
+  },
+  /* Jedes Bild: Fluggeräusche zu den Geschossen in der Luft und Fahrgeräusch */
+  frame() {
+    if (!this.ctx || typeof S === 'undefined') return;
+    const live = this.ok() && S.phase !== 'menu', air = live ? S.projectiles.filter(p => !p.bomblet && !p.mole && !p.roll && !p.dig) : [];
+    const rk = air.find(p => p.w.rocket);
+    this.loop('rocketfly', !!rk, .5, rk ? clamp(Math.hypot(rk.vx, rk.vy) / 320, .8, 1.35) : 1);
+    const sh = air.filter(p => !p.w.rocket);
+    if (!sh.length) { if (this.wh) { this.fade(this.wh, .12); this.wh = null; } }
+    else if (!this.wh) { const p = sh.find(q => q.vy > -40 && !q.wh); if (p) { p.wh = 1; const v = this.play('whistle', .55, clamp(1.45 - p.w.r / 90, .9, 1.4)); if (v && v.s) { this.wh = v; v.s.onended = () => { if (this.wh === v) this.wh = null; }; } } }
+    this.loop('drive', live && performance.now() - (this.driveT || 0) < 140, .6);
   },
   /* iOS: WebAudio verstummt bei Stummschalter am Gerät. Wiedergabe-Kategorie setzen bzw. stille Audiospur anstoßen. */
   unmute() {
@@ -47,24 +95,29 @@ const SFX = {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + .05);
   },
-  shot(big) { this.noise(.25, 3000, 200, .7); this.tone(.3, big ? 110 : 160, 35, .9); },
-  rocket() { this.noise(.7, 900, 2500, .35, 'bandpass'); },
+  shot(big) { if (this.play(Math.random() < .5 ? 'shot1' : 'shot2', big ? 1 : .8, big ? .82 : 1 + Math.random() * .12)) return; this.noise(.25, 3000, 200, .7); this.tone(.3, big ? 110 : 160, 35, .9); },
+  rocket() { if (this.play('rocket', .9)) return; this.noise(.7, 900, 2500, .35, 'bandpass'); },
   boom(r) {
-    const k = Math.min(1, r / 60);
+    const k = Math.min(1, r / 60), v = Math.random() < .5 ? 1 : 2;
+    if (r < 30 ? this.play('boom_s' + v, .45 + k * .9, 1.35 - k * .6 + Math.random() * .1) : this.play('boom_l' + v, .7 + k * .3, 1.25 - k * .35)) return;
     this.noise(.5 + k * 1.2, 1800 - k * 900, 60, .9); this.tone(.5 + k, 90 - k * 40, 22, 1);
   },
   nuke() {
+    if (this.play('nuke', 1)) { this.play('boom_l1', 1, .6); return; }
     this.noise(4.5, 900, 30, 1); this.tone(4, 55, 16, 1); this.noise(2, 5000, 300, .5, 'highpass');
     this.noise(3, 300, 40, .8, 'lowpass', 1.2);
   },
-  burn() { this.noise(1.2, 1500, 500, .25, 'bandpass'); },
-  thud() { this.tone(.15, 90, 40, .6); this.noise(.1, 600, 100, .3); },
+  burn() { if (this.play('burn', .7)) return; this.noise(1.2, 1500, 500, .25, 'bandpass'); },
+  thud() { if (this.play('thud', .7, .9 + Math.random() * .2)) return; this.tone(.15, 90, 40, .6); this.noise(.1, 600, 100, .3); },
   click() { this.ui = 1; this.tone(.04, 1400, 900, .15, 'square'); this.ui = 0; },
   tick() { this.ui = 1; this.tone(.02, 700, 600, .06, 'square'); this.ui = 0; },
   buy() { this.ui = 1; this.tone(.08, 660, 660, .2, 'triangle'); this.tone(.12, 990, 990, .2, 'triangle', .08); this.ui = 0; },
   deny() { this.ui = 1; this.tone(.15, 160, 110, .25, 'sawtooth'); this.ui = 0; },
-  plane() { this.tone(2.6, 95, 70, .35, 'sawtooth'); this.tone(2.6, 142, 104, .2, 'sawtooth'); },
-  win() { [392, 523, 659, 784].forEach((f, i) => this.tone(.25, f, f, .25, 'triangle', i * .13)); },
+  plane() { if (this.play('plane', .9)) return; this.tone(2.6, 95, 70, .35, 'sawtooth'); this.tone(2.6, 142, 104, .2, 'sawtooth'); },
+  win() { if (this.play('win', .8)) return; [392, 523, 659, 784].forEach((f, i) => this.tone(.25, f, f, .25, 'triangle', i * .13)); },
+  clang() { if (!this.play('clang', .7, .9 + Math.random() * .25)) this.tone(.2, 900, 500, .3, 'square'); },
+  wreck() { if (!this.play('wreck', .9)) this.boom(50); },
+  laser() { if (!this.play('laser', .8)) this.tone(.7, 1800, 300, .4, 'sawtooth'); },
   turn() { this.tone(.06, 520, 520, .12, 'triangle'); this.tone(.1, 780, 780, .12, 'triangle', .07); },
 };
 function haptic(kind) {

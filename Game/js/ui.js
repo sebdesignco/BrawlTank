@@ -40,14 +40,14 @@ const UI = {
     tap('shDone', () => this.nextShop());
     tap('rMenu', () => this.toMenu());
     tap('rNext', () => this.afterResult());
-    const snd = () => { SFX.on = !SFX.on; try { localStorage.setItem('brawltank.sound', SFX.on ? '1' : '0'); } catch (e) { } this.syncSound(); };
+    const snd = () => { SFX.on = !SFX.on; try { localStorage.setItem('brawltank.sound', SFX.on ? '1' : '0'); } catch (e) { } this.syncSound(); SFX.music(SFX.want); };
     tap('mSound', snd); tap('pSound', snd); this.syncSound();
     // Feuerknopf: kurz tippen = Schuss mit eingestellter Ladung; gedrückt halten = Ladung pendelt, Loslassen feuert
     const fb = $('btnFire'), canFire = () => { const p = S.cur; return p && !p.ai && S.phase === 'aim' && !this.paused ? p : null; };
     this.fireNow = () => { const p = canFire(); if (p) fire(p); };
-    fb.addEventListener('pointerdown', e => { e.preventDefault(); if (canFire()) { this.charge = { t: 0, dir: 1 }; fb.classList.add('down'); try { fb.setPointerCapture(e.pointerId); } catch (x) { } } });
-    fb.addEventListener('pointerup', () => { if (this.charge) { this.charge = null; fb.classList.remove('down', 'charging'); this.fireNow(); } });
-    fb.addEventListener('pointercancel', () => { this.charge = null; fb.classList.remove('down', 'charging'); });
+    fb.addEventListener('pointerdown', e => { e.preventDefault(); if (canFire()) fb.classList.add('down'); });
+    fb.addEventListener('pointerup', () => { if (fb.classList.contains('down')) { fb.classList.remove('down'); this.fireNow(); } });
+    for (const ev of ['pointercancel', 'pointerleave']) fb.addEventListener(ev, () => fb.classList.remove('down'));
     tap('oTheme', () => { const ids = ['random', ...THEMES.map(t => t.id)]; this.cfg.theme = ids[(ids.indexOf(this.cfg.theme) + 1) % ids.length]; this.renderSetup(); });
 
     // Halte-Tasten
@@ -122,7 +122,7 @@ const UI = {
   syncSound() { $('mSound').textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS'); },
 
   toMenu() {
-    this.paused = false; $('hud').classList.add('hidden'); this.show('menu');
+    this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music('menu');
     S.themeSeed = (Math.random() * 5) | 0;
     newMatch({ demo: true, rounds: 1e9, wind: 1, money: 0, theme: 'random',
       players: shuffle(TANKS.slice()).slice(0, 4).map((t, i) => ({ name: AI_NAMES[i], ai: 2, color: COLORS[i].hex, model: t.id })) });
@@ -167,7 +167,7 @@ const UI = {
     });
   },
   startMatch() {
-    const c = this.cfg;
+    const c = this.cfg; SFX.music('battle');
     try { localStorage.setItem('brawltank.cfg', JSON.stringify(c)); } catch (e) { }
     S.themeSeed = (Math.random() * 5) | 0;
     CAM.userZ = 1.3; this.lastCur = null;
@@ -198,13 +198,7 @@ const UI = {
     else if (k === 'pwD') p.power = clamp(Math.round(p.power) - n, 5, 100);
   },
   tickHeld(dt) {
-    const p = S.cur; if (!this.human()) { this.charge = null; return; }
-    const c = this.charge;
-    if (c && (c.t += dt) > .28) {
-      if (!c.on) { c.on = true; $('btnFire').classList.add('charging'); }
-      const mx = maxPower(p); p.power += c.dir * 55 * dt;
-      if (p.power >= mx) { p.power = mx; c.dir = -1; } else if (p.power <= 5) { p.power = 5; c.dir = 1; }
-    }
+    const p = S.cur; if (!this.human()) return;
     for (const k in this.held) {
       const t = (this.held[k] += dt);
       if (k === 'mvL' || k === 'mvR') { moveTank(p, k === 'mvL' ? -1 : 1, dt); continue; }

@@ -96,7 +96,7 @@ const UI = {
     let last = performance.now();
     const frame = t => {
       const dt = Math.min(.034, (t - last) / 1000); last = t;
-      if (!this.paused) { this.tickHeld(dt); for (let i = this.human() || S.demo ? 1 : this.speed; i-- > 0;) update(dt); }
+      SFX.frame(); if (!this.paused) { this.tickHeld(dt); for (let i = this.human() || S.demo ? 1 : this.speed; i-- > 0;) update(dt); }
       render(); this.sync();
       requestAnimationFrame(frame);
     };
@@ -289,7 +289,7 @@ const UI = {
     if (last) {
       const ps = this.table(true);
       $('rTitle').textContent = 'GEFECHT BEENDET'; $('rSub').textContent = `SIEGER: ${ps[0].name.toUpperCase()} · ${fmt(ps[0].score)} SOLD`;
-      $('rNext').textContent = 'NEUES GEFECHT';
+      $('rNext').textContent = 'NEUES GEFECHT'; SFX.music('victory');
       $('rArt').innerHTML = `<img class="por" src="assets/por_${ps[0].por}.jpg" alt="">`; $('result').classList.add('final');
     } else {
       this.table(false);
@@ -306,8 +306,8 @@ const UI = {
   },
   nextShop() {
     const p = this.shopQueue.shift();
-    if (!p) { this.show(null); $('hud').classList.remove('hidden'); startRound(); return; }
-    this.shopPlayer = p; this.renderShop(); this.show('shop');
+    if (!p) { this.show(null); $('hud').classList.remove('hidden'); SFX.music('battle'); SFX.start(); startRound(); return; }
+    SFX.music('shop'); this.shopPlayer = p; this.renderShop(); this.show('shop');
   },
   renderShop() {
     const p = this.shopPlayer, g = $('shGrid'), top = g.scrollTop; g.innerHTML = '';

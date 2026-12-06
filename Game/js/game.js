@@ -260,7 +260,7 @@ function explode(x, y, r, dmg, owner, opt = {}) {
     if (i % 3 === 0) addP('spark', x, y, Math.cos(a) * sp * 1.6, Math.sin(a) * sp * 1.6 - 40, rnd(.3, .8), 1);
   }
   S.shake = Math.max(S.shake, Math.min(22, r * .22));
-  if (!opt.silent) SFX.boom(r);
+  if (!opt.silent) { SFX.boom(r); if (r >= 30) SFX.slide(); }
   haptic(r > 40 ? 'heavy' : r > 22 ? 'medium' : 'light');
   for (let i = S.props.length - 1; i >= 0; i--) {
     const pr = S.props[i];
@@ -314,7 +314,7 @@ function update(dt) {
   const steps = 4, sdt = dt / steps;
   for (let s = 0; s < steps; s++) for (let i = S.projectiles.length - 1; i >= 0; i--) if (stepProjectile(S.projectiles[i], sdt)) S.projectiles.splice(i, 1);
 
-  SFX.frame(); updateDrones(dt); updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
+  updateDrones(dt); updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
 
   for (let i = S.blasts.length - 1; i >= 0; i--) { const bl = S.blasts[i]; bl.t += dt; growBlast(bl); if (bl.t > bl.dur) S.blasts.splice(i, 1); }
   for (let i = S.fx.length - 1; i >= 0; i--) if ((S.fx[i].t += dt) > S.fx[i].dur) S.fx.splice(i, 1);
@@ -395,7 +395,7 @@ function stepProjectile(p, dt) {
   }
   if (w.kind === 'cluster' && !p.bomblet && p.vy > 0 && p.t > .3) {
     for (let i = 0; i < w.subs; i++) S.projectiles.push({ x: p.x, y: p.y, vx: p.vx * rnd(.5, 1.5), vy: rnd(-40, 30), w, owner: p.owner, t: 0, trail: 0, bomblet: true, tail: [], trT: 0 });
-    for (let i = 0; i < 8; i++) addP('spark', p.x, p.y, rnd(-80, 80), rnd(-80, 80), .4, 1);
+    SFX.split(); for (let i = 0; i < 8; i++) addP('spark', p.x, p.y, rnd(-80, 80), rnd(-80, 80), .4, 1);
     SFX.noise(.12, 2500, 800, .3); return true;
   }
   if (p.x < -60 || p.x > S.W + 60 || p.y > WORLD_H + 40 || p.t > 40) return true;
@@ -421,12 +421,13 @@ function impact(p, tank, ground) {
     case 'bounce': {
       explode(p.x, p.y, w.r, w.dmg, o);
       const left = p.hops === undefined ? 2 : p.hops - 1;
+      if (left >= 0 && !tank) SFX.hop();
       if (left >= 0 && !tank) S.projectiles.push({ x: p.x, y: p.y - 4, vx: p.vx * .7, vy: -Math.max(90, Math.abs(p.vy) * .5), w, owner: o, t: 1, trail: 0, tail: [], trT: 0, hops: left });
       break;
     }
     case 'hail': {
       explode(p.x, p.y, w.r, w.dmg, o);
-      const sub = { id: 'hailsub', kind: 'he', r: w.subR, dmg: 1 };
+      const sub = { id: 'hailsub', kind: 'he', r: w.subR, dmg: 1 }; SFX.split();
       for (let i = 0; i < w.subs; i++) S.projectiles.push({ x: p.x, y: p.y - 5, vx: (i % 2 ? 1 : -1) * rnd(30, 190), vy: -rnd(150, 300), w: sub, owner: o, t: 0, arm: .3, trail: 0, bomblet: true, tail: [], trT: 0 });
       break;
     }
@@ -435,12 +436,12 @@ function impact(p, tank, ground) {
       SFX.thud();
       for (let i = 0; i < 4; i++) S.projectiles.push({ x: p.x + (i % 2 ? 6 : -6), y: p.y, vx: 0, vy: 0, w, owner: o, t: 0, trail: 0, mole: (i < 2 ? rnd(1.4, 2) : rnd(.6, 1)) * w.dig, dir: i % 2 ? 1 : -1, deep: (i < 2 ? 0 : 9) * Math.min(1.4, w.dig + .2) });
       break;
-    case 'clear': explode(p.x, p.y, w.r, 0, o);
+    case 'clear': explode(p.x, p.y, w.r, 0, o); SFX.dozer();
       for (let i = 0; i < 50; i++) addP('debris', p.x + rnd(-w.r, w.r) * .5, p.y, rnd(-150, 150), rnd(-260, -60), rnd(.9, 2), rnd(1, 2.4), pick(S.theme.soil));
       break;
     case 'tsar': nuke(p.x, p.y, w, o); break;
     case 'dirt':
-      addDirt(p.x, p.y, w.r); SFX.thud();
+      addDirt(p.x, p.y, w.r); SFX.dirt();
       for (let i = 0; i < 40; i++) addP('debris', p.x + rnd(-w.r, w.r), p.y - rnd(0, w.r), rnd(-30, 30), rnd(-90, -20), rnd(.5, 1.2), rnd(.8, 1.8), pick(S.theme.soil));
       break;
     case 'napalm':
@@ -563,7 +564,7 @@ function updateTanks(dt) {
     if (t.dying) { if ((t.dying -= dt) <= 0) { t.wreck = true; killTank(t); } continue; }
     const gy = tankGround(t.x);
     if (t.y < gy - .6) {
-      if (!t.falling) { t.falling = true; t.fallFrom = t.y; t.vy = 0; t.chuting = gy - t.y > 14 && (t.inv.chute || 0) > 0 && !t.chuteOff; }
+      if (!t.falling) { t.falling = true; t.fallFrom = t.y; t.vy = 0; t.chuting = gy - t.y > 14 && (t.inv.chute || 0) > 0 && !t.chuteOff; if (t.chuting) SFX.chute(); }
       t.vy += GRAV * dt; if (t.chuting) t.vy = Math.min(t.vy, 42);
       t.y += t.vy * dt;
       if (t.y >= gy) land(t, gy);
@@ -619,8 +620,8 @@ function useItem(p, id) {
 }
 function equip(p, id) {
   if (!(p.inv[id] > 0)) return false;
-  if (id === 'repair') { if (p.hp >= 100) return false; p.hp = Math.min(100, p.hp + 10); floatText(p.x, p.y - 26, '+10', '#7be26a'); }
-  else if (WEAPONS[id].cap) { const w = WEAPONS[id]; p.shield = p.shMax = w.cap; p.shFrac = w.frac; floatText(p.x, p.y - 26, w.name.toUpperCase(), '#ffd45c'); }
+  if (id === 'repair') { if (p.hp >= 100) return false; p.hp = Math.min(100, p.hp + 10); SFX.repair(); floatText(p.x, p.y - 26, '+10', '#7be26a'); }
+  else if (WEAPONS[id].cap) { const w = WEAPONS[id]; p.shield = p.shMax = w.cap; p.shFrac = w.frac; SFX.armor(); floatText(p.x, p.y - 26, w.name.toUpperCase(), '#ffd45c'); }
   else if (id === 'drone') { if (p.drone) return false; p.drone = { x: p.x, y: p.y - 12 }; floatText(p.x, p.y - 34, 'ABFANGDROHNE', '#9fe0ff'); }
   else return false;
   p.inv[id]--; return true;
@@ -643,7 +644,7 @@ function updateDrones(dt) {
       tg.dead = true; t.drone = null;
       S.fx.push({ x: d.x, y: d.y, r: 12, t: 0, dur: .9, flip: Math.random() < .5 });
       for (let i = 0; i < 22; i++) { const a = rnd(0, Math.PI * 2), sp = rnd(40, 200); addP(i % 3 ? 'spark' : 'debris', d.x, d.y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(.3, .9), 1, '#2a2d2f'); }
-      SFX.boom(10); haptic('light'); floatText(d.x, d.y - 10, 'ABGEFANGEN', '#9fe0ff');
+      SFX.dronegun(); SFX.boom(10); haptic('light'); floatText(d.x, d.y - 10, 'ABGEFANGEN', '#9fe0ff');
     }
   }
 }

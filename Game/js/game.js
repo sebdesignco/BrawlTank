@@ -70,6 +70,8 @@ function startRound() {
   S.W = TABLET ? tabletWorldW() : 1100 + 180 * S.players.length;
   S.dirty = null;
   genTerrain();
+  S.liq = new Float32Array(S.W + 1); S.liqSrc = []; S.liqOn = false; S.liqA = 1e9; S.liqB = -1e9; S.liqT = 0;
+  S.players.forEach(p => p.trace = null);
   for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch']) S[k].length = 0;
   const n = S.players.length, slots = shuffle(S.players.map((_, i) => i));
   S.players.forEach((p, i) => {
@@ -129,17 +131,17 @@ function fire(p) {
   if (S.phase !== 'aim' || p !== S.cur) return;
   const w = WEAPONS[p.weapon];
   if (w.qty !== Infinity) p.inv[w.id]--;
-  S.phase = 'firing'; S.settleT = 0;
+  S.phase = 'firing'; S.settleT = 0; p.trace = [];
   const n = w.salvo || 1;
-  for (let i = 0; i < n; i++) S.timers.push({ t: i * .14, fn: () => launch(p, w, n > 1) });
+  for (let i = 0; i < n; i++) S.timers.push({ t: i * .14, fn: () => launch(p, w, n > 1, i === 0) });
   UI.onFire(p);
 }
 
-function launch(p, w, spread) {
+function launch(p, w, spread, lead) {
   if (!p.alive) return;
   const ang = p.angle + (spread ? rnd(-2.2, 2.2) : 0), a = rad(ang), v = p.power * (spread ? rnd(.95, 1.05) : 1) * VEL_K;
   const m = muzzlePos(p, ang);
-  S.projectiles.push({ x: m.x, y: m.y, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, w, owner: p, t: 0, trail: 0 });
+  S.projectiles.push({ x: m.x, y: m.y, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, w, owner: p, t: 0, trail: 0, tail: [], lead, trT: 0 });
   p.recoil = 1;
   for (let i = 0; i < 10; i++) addP('fire', m.x, m.y, Math.cos(a) * rnd(20, 90) + rnd(-15, 15), -Math.sin(a) * rnd(20, 90) + rnd(-15, 15), rnd(.1, .25), rnd(2, 4));
   for (let i = 0; i < 6; i++) addP('smoke', m.x, m.y, Math.cos(a) * rnd(5, 30), -Math.sin(a) * rnd(5, 30) - 5, rnd(.5, 1.1), rnd(2, 4));
@@ -175,15 +177,10 @@ function addDirt(cx, cy, r) {
 
 /* ---------- Explosion & Schaden ---------- */
 function explode(x, y, r, dmg, owner, opt = {}) {
-  carve(x, y, r);
   S.scorch.push({ x, y, r: r * 1.25 }); if (S.scorch.length > 60) S.scorch.shift();
-  markDirty(x - r * 1.5, x + r * 1.5);
-  for (const t of S.players) {
-    if (!t.alive) continue;
-    const d = Math.hypot(t.x - x, t.y - 5 - y), reach = r + 9;
-    if (d < reach && dmg > 0) damage(t, dmg * Math.min(1, 1.15 - d / reach), owner);
-  }
-  S.blasts.push({ x, y, r, t: 0, dur: .35 + r * .006, nuke: opt.nuke });
+  // Der Feuerball dehnt sich aus: Krater und Druckwelle wachsen, Schaden trifft, sobald die Front den Panzer erreicht
+  const a = Math.max(0, Math.floor(x - r) - 1), b = Math.min(S.W, Math.ceil(x + r) + 1), g = .2 + r * .0085;
+  S.blasts.push({ x, y, r, t: 0, g, dur: g + .3, rc: 0, dmg, owner, hit: new Set(), a, base: S.h.slice(a, b + 1), nuke: opt.nuke });
   S.fx.push(opt.nuke ? { x, y, r, t: 0, dur: 6.5, nuke: true } : { x, y, r, t: 0, dur: .95 + r * .012, flip: Math.random() < .5 });
   const n = Math.min(50, 8 + r * .8), soil = S.theme.soil;
   for (let i = 0; i < n; i++) {
@@ -242,7 +239,7 @@ function update(dt) {
 
   updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
 
-  for (let i = S.blasts.length - 1; i >= 0; i--) if ((S.blasts[i].t += dt) > S.blasts[i].dur) S.blasts.splice(i, 1);
+  for (let i = S.blasts.length - 1; i >= 0; i--) { const bl = S.blasts[i]; bl.t += dt; growBlast(bl); if (bl.t > bl.dur) S.blasts.splice(i, 1); }
   for (let i = S.fx.length - 1; i >= 0; i--) if ((S.fx[i].t += dt) > S.fx[i].dur) S.fx.splice(i, 1);
   for (let i = S.texts.length - 1; i >= 0; i--) if ((S.texts[i].t += dt) > 1.4) S.texts.splice(i, 1);
   S.shake *= Math.pow(.02, dt); S.flash = Math.max(0, S.flash - dt * .7);
@@ -252,7 +249,7 @@ function update(dt) {
     const p = S.cur;
     if (p.ai) aiAct(p, dt);
   } else if (S.phase === 'firing') {
-    const busy = S.projectiles.length || S.fires.length || S.planes.length || S.timers.length || S.players.some(t => t.alive && (t.falling || t.dying));
+    const busy = S.projectiles.length || S.liqOn || S.blasts.some(q => q.rc < q.r) || S.planes.length || S.timers.length || S.players.some(t => t.alive && (t.falling || t.dying));
     if (busy) S.settleT = 0;
     else if ((S.settleT += dt) > .75) {
       if (S.players.filter(t => t.alive).length <= 1) endRound(); else nextTurn();
@@ -278,13 +275,17 @@ function stepProjectile(p, dt) {
   }
   p.vy += GRAV * dt; if (!p.noWind) p.vx += S.wind * WIND_K * dt;
   p.x += p.vx * dt; p.y += p.vy * dt;
+  const wl = S.cfg.walls | 0;                               // Feldgrenze: 1 = Prallwand, 2 = Umlauf
+  if (wl === 1 && (p.x < 0 && p.vx < 0 || p.x > S.W && p.vx > 0)) { p.vx *= -.82; p.x = clamp(p.x, 0, S.W); SFX.thud(); for (let i = 0; i < 6; i++) addP('spark', p.x, p.y, rnd(-60, 60), rnd(-60, 60), .3, 1); }
+  else if (wl === 2 && (p.x < 0 || p.x > S.W)) { p.x += p.x < 0 ? S.W : -S.W; p.tail.length = 0; if (p.lead && p.owner.trace) p.owner.trace.push(null); }
+  if (p.tail && (p.trT += dt) > .016) { p.trT = 0; p.tail.push(p.x, p.y); if (p.tail.length > 44) p.tail.splice(0, 2); if (p.lead && p.owner.trace && p.owner.trace.length < 900) p.owner.trace.push(p.x, p.y); }
   if ((p.trail += dt) > (w.rocket ? .012 : .03) && !p.bomblet) {
     p.trail = 0;
     if (w.rocket) { addP('fire', p.x, p.y, -p.vx * .1 + rnd(-8, 8), -p.vy * .1 + rnd(-8, 8), .18, w.big ? 3 : 1.8); addP('smoke', p.x, p.y, rnd(-5, 5), rnd(-5, 5), rnd(.5, 1), w.big ? 3 : 1.6); }
     else addP('smoke', p.x, p.y, 0, 0, .35, w.big ? 2 : 1);
   }
   if (w.kind === 'cluster' && !p.bomblet && p.vy > 0 && p.t > .3) {
-    for (let i = 0; i < 6; i++) S.projectiles.push({ x: p.x, y: p.y, vx: p.vx * rnd(.55, 1.45), vy: rnd(-40, 30), w, owner: p.owner, t: 0, trail: 0, bomblet: true });
+    for (let i = 0; i < 6; i++) S.projectiles.push({ x: p.x, y: p.y, vx: p.vx * rnd(.55, 1.45), vy: rnd(-40, 30), w, owner: p.owner, t: 0, trail: 0, bomblet: true, tail: [], trT: 0 });
     for (let i = 0; i < 8; i++) addP('spark', p.x, p.y, rnd(-80, 80), rnd(-80, 80), .4, 1);
     SFX.noise(.12, 2500, 800, .3); return true;
   }
@@ -314,8 +315,7 @@ function impact(p, tank, ground) {
       for (let i = 0; i < 40; i++) addP('debris', p.x + rnd(-w.r, w.r), p.y - rnd(0, w.r), rnd(-30, 30), rnd(-90, -20), rnd(.5, 1.2), rnd(.8, 1.8), pick(S.theme.soil));
       break;
     case 'napalm':
-      explode(p.x, p.y, w.r, 6, o); SFX.burn();
-      for (let i = 0; i < 26; i++) S.fires.push({ x: clamp(p.x + rnd(-4, 4), 1, S.W - 1), v: rnd(-55, 55), life: rnd(2.8, 4.2), owner: o, sfx: 0 });
+      explode(p.x, p.y, w.r, 6, o); SFX.burn(); pourNapalm(p.x, 1300, o);
       break;
     case 'bunker':
       if (tank) { explode(p.x, p.y, w.r, w.dmg, o); break; }
@@ -339,20 +339,73 @@ function nuke(x, y, w, o) {
   for (let i = 0; i < 60; i++) addP('smoke', x + rnd(-1, 1) * w.r, groundAt(clamp(x + rnd(-1, 1) * w.r, 0, S.W)), rnd(-120, 120), rnd(-30, 0), rnd(2, 4), rnd(8, 16));
 }
 
-function updateFires(dt) {
-  for (let i = S.fires.length - 1; i >= 0; i--) {
-    const f = S.fires[i];
-    const slope = groundAt(f.x + 1.5) - groundAt(f.x - 1.5);
-    f.v += slope * 60 * dt; f.v *= Math.pow(.2, dt); f.x = clamp(f.x + f.v * dt, 1, S.W - 1);
-    const y = groundAt(f.x);
-    if (Math.random() < dt * 22) addP('fire', f.x + rnd(-1.5, 1.5), y - 1, rnd(-6, 6) + S.wind, rnd(-45, -15), rnd(.25, .6), rnd(2, 4.5));
-    if (Math.random() < dt * 4) addP('smoke', f.x, y - 6, rnd(-4, 4) + S.wind * 2, rnd(-35, -15), rnd(.8, 1.6), rnd(2, 4));
-    for (const t of S.players) if (t.alive && Math.abs(t.x - f.x) < 10 && Math.abs(t.y - y) < 12) { t.burn = (t.burn || 0) + 4.2 * dt; if (t.burn >= 3) { damage(t, t.burn, f.owner); t.burn = 0; } }
-    if ((f.life -= dt) <= 0) { S.fires.splice(i, 1); if (Math.random() < .3) S.scorch.push({ x: f.x, y, r: 7 }), markDirty(f.x - 9, f.x + 9); }
+function growBlast(bl) {
+  const k = Math.min(1, bl.t / bl.g), rn = bl.r * (1 - (1 - k) * (1 - k)), h = S.h;
+  if (rn - bl.rc < .5 && k < 1) return;
+  if (bl.rc >= bl.r) return;
+  bl.rc = k >= 1 ? bl.r : rn;
+  const r = bl.rc, cx = bl.x, cy = bl.y;
+  for (let i = Math.max(0, Math.ceil(cx - r)); i <= Math.min(S.W, Math.floor(cx + r)); i++) {
+    const dx = i - cx, c = Math.sqrt(r * r - dx * dx), top = cy - c, bot = cy + c; let v = bl.base[i - bl.a];
+    if (v === undefined || v >= bot) continue;
+    v = Math.min(FLOOR, v >= top ? bot : v + 1.8 * c);      // überhängende Erde sackt nach
+    if (v > h[i]) h[i] = v;
   }
-  if (!S.fires.length) for (const t of S.players) if (t.burn > .5) { damage(t, t.burn, t.lastHitBy); t.burn = 0; } else t.burn = 0;
+  markDirty(cx - r * 1.5, cx + r * 1.5);
+  for (const t of S.players) {
+    if (!t.alive || bl.hit.has(t)) continue;
+    const d = Math.hypot(t.x - cx, t.y - 5 - cy), reach = bl.r + 9;
+    if (d < reach && d < r + 9) { bl.hit.add(t); if (bl.dmg > 0) damage(t, bl.dmg * Math.min(1, 1.15 - d / reach), bl.owner); }
+  }
 }
 
+/* ---------- Napalm: zähe, brennende Flüssigkeit. Füllt Senken und Krater, läuft über und hangabwärts ---------- */
+const LIQ_STICK = .45;
+function pourNapalm(x, vol, owner) { S.liqSrc.push({ x, vol, rate: vol / 3.2, owner }); S.liqOn = true; S.liqT = 0; }
+function updateFires(dt) {
+  if (!S.liqOn) return;
+  const d = S.liq, h = S.h, W = S.W;
+  for (let i = S.liqSrc.length - 1; i >= 0; i--) {
+    const sr = S.liqSrc[i], v = Math.min(sr.vol, sr.rate * dt), xi = clamp(Math.round(sr.x), 3, W - 3);
+    sr.vol -= v; S.liqOwner = sr.owner;
+    for (let j = -2; j <= 2; j++) d[xi + j] += v / 5;
+    S.liqA = Math.min(S.liqA, xi - 3); S.liqB = Math.max(S.liqB, xi + 3);
+    if (Math.random() < dt * 30) addP('fire', sr.x + rnd(-3, 3), h[xi] - d[xi] - 2, rnd(-25, 25), rnd(-70, -25), rnd(.3, .6), rnd(3, 6));
+    if (sr.vol <= 0) S.liqSrc.splice(i, 1);
+  }
+  const pouring = S.liqSrc.length > 0; if (!pouring) S.liqT += dt;
+  const a = Math.max(0, S.liqA - 6), b = Math.min(W, S.liqB + 6);
+  for (let it = 0; it < 6; it++) {
+    const fwd = it % 2 === 0;
+    for (let n = 0; n < b - a; n++) {
+      const i = fwd ? a + n : b - 1 - n, diff = (h[i + 1] - d[i + 1]) - (h[i] - d[i]);   // > 0: Spiegel bei i liegt höher
+      if (diff > .02) { const f = Math.min(Math.max(0, d[i] - LIQ_STICK), diff * .42); d[i] -= f; d[i + 1] += f; }
+      else if (diff < -.02) { const f = Math.min(Math.max(0, d[i + 1] - LIQ_STICK), -diff * .42); d[i + 1] -= f; d[i] += f; }
+    }
+  }
+  let na = 1e9, nb = -1e9, wet = 0;
+  const burn = (pouring ? .05 : .16 + S.liqT * .16);
+  for (let i = a; i <= b; i++) {
+    if (d[i] <= 0) continue;
+    d[i] = Math.max(0, d[i] - dt * burn * (1 + d[i] * .45));
+    if (d[i] > .03) { na = Math.min(na, i); nb = Math.max(nb, i); wet++; } else d[i] = 0;
+  }
+  S.liqA = na; S.liqB = nb;
+  for (let n = Math.random() < (wet * dt * 1.6) % 1 ? Math.ceil(wet * dt * 1.6) : Math.floor(wet * dt * 1.6); n-- > 0;) {
+    const i = (na + Math.random() * (nb - na + 1)) | 0; if (d[i] < .05) continue;
+    addP('fire', i + rnd(-.5, .5), h[i] - d[i] - 1, rnd(-6, 6) + S.wind, rnd(-50, -16), rnd(.25, .65), rnd(2, 4.5) + Math.min(3, d[i] * .3));
+    if (Math.random() < .14) addP('smoke', i, h[i] - d[i] - 6, rnd(-4, 4) + S.wind * 2, rnd(-38, -15), rnd(.8, 1.7), rnd(2, 4.5));
+  }
+  for (const t of S.players) {
+    if (!t.alive) continue; let m = 0;
+    for (let i = Math.max(0, Math.round(t.x) - 9); i <= Math.min(W, Math.round(t.x) + 9); i++) if (h[i] - d[i] < t.y + 3) m = Math.max(m, d[i]);
+    if (m > .1) { t.burn = (t.burn || 0) + (4 + Math.min(7, m) * .9) * dt; if (t.burn >= 3) { damage(t, t.burn, S.liqOwner); t.burn = 0; } }
+  }
+  if (!wet && !pouring) {
+    S.liqOn = false; S.liqA = 1e9; S.liqB = -1e9;
+    for (const t of S.players) { if (t.burn > .5) damage(t, t.burn, S.liqOwner); t.burn = 0; }
+  }
+}
 function updatePlanes(dt) {
   for (let i = S.planes.length - 1; i >= 0; i--) {
     const pl = S.planes[i], sp = 300;
@@ -361,7 +414,7 @@ function updatePlanes(dt) {
       const tx = pl.drops[0], fall = Math.sqrt(2 * Math.max(10, groundAt(clamp(tx, 0, S.W)) - pl.y) / GRAV), lead = sp * .45 * fall;
       if ((tx - lead * pl.dir - pl.x) * pl.dir > 0) break;
       pl.drops.shift();
-      S.projectiles.push({ x: pl.x, y: pl.y + 4, vx: pl.dir * sp * .45, vy: 0, w: Object.assign({}, pl.w, { kind: 'he' }), owner: pl.owner, t: 1, trail: 0, noWind: true, bomb: true });
+      S.projectiles.push({ x: pl.x, y: pl.y + 4, vx: pl.dir * sp * .45, vy: 0, w: Object.assign({}, pl.w, { kind: 'he' }), owner: pl.owner, t: 1, trail: 0, noWind: true, bomb: true, tail: [], trT: 0 });
     }
     if (pl.x < -120 || pl.x > S.W + 120 || (!pl.drops.length && Math.abs(pl.x - pl.tx) > 520)) S.planes.splice(i, 1);
   }
@@ -436,7 +489,7 @@ function endRound() {
   S.phase = 'roundEnd'; S.cur = null;
   const w = S.players.find(p => p.alive) || null; S.roundWinner = w;
   if (w) { earn(w, 1500); w.wins++; }
-  S.players.forEach(p => earn(p, 400));
+  S.players.forEach(p => { earn(p, 400); p.money += Math.round(p.money * .05 / 10) * 10; });   // Sold + 5 % Zinsen aufs Guthaben
   if (S.demo) { S.timers.push({ t: 2.5, fn: startRound }); return; }
   SFX.win();
   S.timers.push({ t: 1.4, fn: () => UI.showRoundEnd() });
@@ -445,9 +498,10 @@ function endRound() {
 /* ---------- KI ---------- */
 function simulate(p, angle, power, w) {
   const m = muzzlePos(p, angle), a = rad(angle), v = power * VEL_K, dt = 1 / 60;
-  let x = m.x, y = m.y, vx = Math.cos(a) * v, vy = -Math.sin(a) * v;
+  let x = m.x, y = m.y, vx = Math.cos(a) * v, vy = -Math.sin(a) * v; const wl = S.cfg.walls | 0;
   for (let i = 0; i < 900; i++) {
     vy += GRAV * dt; vx += S.wind * WIND_K * dt; x += vx * dt; y += vy * dt;
+    if (wl === 1) { if (x < 0 && vx < 0 || x > S.W && vx > 0) vx *= -.82; } else if (wl === 2) { if (x < 0) x += S.W; else if (x > S.W) x -= S.W; }
     if (x < -60 || x > S.W + 60) return { x, y, out: true };
     if (i > 7) for (const t of S.players) { if (!t.alive) continue; const dx = (x - t.x) / 12, dy = (y - (t.y - 5)) / 6.5; if (dx * dx + dy * dy < 1) return { x, y, tank: t }; }
     if (x >= 0 && x <= S.W && y >= groundAt(x)) return { x, y };

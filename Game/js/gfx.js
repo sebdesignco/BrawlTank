@@ -144,7 +144,7 @@ function updateCamera(dt) {
   const pts = [];
   for (const p of S.projectiles) pts.push(p, { x: p.x, y: groundAt(p.x) });
   for (const pl of S.planes) pts.push({ x: clamp(pl.x, 0, S.W), y: pl.y }, { x: pl.tx, y: groundAt(pl.tx) });
-  if (S.fires.length) { let a = 1e9, b = -1e9; for (const f of S.fires) { a = Math.min(a, f.x); b = Math.max(b, f.x); } pts.push({ x: a, y: groundAt(a) }, { x: b, y: groundAt(b) }); }
+  if (S.liqOn && S.liqB >= S.liqA) pts.push({ x: S.liqA, y: groundAt(S.liqA) }, { x: S.liqB, y: groundAt(S.liqB) });
   let yTop, yBot;
   if (pts.length) {
     let a = 1e9, b = -1e9; yTop = 1e9; yBot = -1e9;
@@ -176,9 +176,47 @@ function drawProp(c, pr) {
 const PROP_SIZE = { pine: [34, 2], bare: [26, 2], palm: [30, 1.5], pole: [30, 2], hedgehog: [9, 1.2], wire: [9, 1], ruin: [20, 1.5], rock: [9, 2] };
 
 /* ---------- Geschosse ---------- */
+function drawLiquid(c) {
+  if (!S.liqOn || S.liqB < S.liqA) return;
+  const d = S.liq, h = S.h, b = Math.min(S.W, S.liqB + 1); let i = Math.max(0, S.liqA - 1);
+  const top = k => h[k] - d[k] - .9 - Math.sin(S.time * 9 + k * .6) * .3;
+  while (i <= b) {
+    if (d[i] <= .03) { i++; continue; }
+    let j = i; while (j <= b && d[j] > .03) j++;
+    c.beginPath(); c.moveTo(i - .6, h[i] + .4); for (let k = i; k < j; k++) c.lineTo(k, top(k)); c.lineTo(j - .4, h[j - 1] + .4);
+    for (let k = j - 1; k >= i; k--) c.lineTo(k, h[k] + .6); c.closePath();
+    c.fillStyle = '#e8641a'; c.fill();
+    c.globalCompositeOperation = 'lighter';
+    c.beginPath(); for (let k = i; k < j; k++) k === i ? c.moveTo(k, top(k)) : c.lineTo(k, top(k));
+    if (j - i < 2) c.lineTo(i + .8, top(i));
+    c.lineJoin = c.lineCap = 'round'; c.strokeStyle = 'rgba(255,150,40,.45)'; c.lineWidth = 4.5; c.stroke();
+    c.strokeStyle = 'rgba(255,235,150,.95)'; c.lineWidth = 1.3; c.stroke();
+    c.globalCompositeOperation = 'source-over';
+    i = j;
+  }
+}
+function drawWalls(c) {
+  const wl = S.cfg && S.cfg.walls | 0; if (!wl) return;
+  c.save(); c.strokeStyle = wl === 1 ? 'rgba(242,193,78,.7)' : 'rgba(120,200,255,.7)'; c.lineWidth = 1.4; c.setLineDash(wl === 1 ? [] : [5, 5]);
+  for (const x of [.7, S.W - .7]) { c.beginPath(); c.moveTo(x, CAM.top); c.lineTo(x, groundAt(x)); c.stroke(); }
+  c.restore();
+}
+const visK = () => clamp(1.15 / CAM.z, 1, 3.4);                // Geschosse bleiben auch herausgezoomt erkennbar
 function drawProjectile(c, p) {
-  const w = p.w, a = Math.atan2(p.vy, p.vx);
-  c.save(); c.translate(p.x, p.y);
+  const w = p.w, a = Math.atan2(p.vy, p.vx), vk = visK() * (p.bomblet ? .8 : 1);
+  if (p.dig === undefined && !p.roll) {
+    const t = p.tail, n = t ? t.length : 0;
+    if (n >= 4) {                                             // Leuchtspur
+      c.lineCap = 'round'; c.globalCompositeOperation = 'lighter';
+      for (let i = 2; i < n; i += 2) { const q = i / n; c.strokeStyle = `rgba(255,${170 + 70 * q | 0},${60 + 120 * q | 0},${.75 * q})`; c.lineWidth = (.5 + 1.5 * q) * vk; c.beginPath(); c.moveTo(t[i - 2], t[i - 1]); c.lineTo(t[i], t[i + 1]); c.stroke(); }
+      c.beginPath(); c.moveTo(t[n - 2], t[n - 1]); c.lineTo(p.x, p.y); c.stroke();
+    }
+    c.globalCompositeOperation = 'lighter';
+    const hr = 6.5 * vk, g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, hr); g.addColorStop(0, 'rgba(255,250,220,.95)'); g.addColorStop(.3, 'rgba(255,200,90,.6)'); g.addColorStop(1, 'rgba(255,120,20,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, hr, 0, 7); c.fill();
+    c.globalCompositeOperation = 'source-over';
+  }
+  c.save(); c.translate(p.x, p.y); c.scale(vk, vk);
   if (p.roll) {
     c.rotate(p.spin || 0); c.fillStyle = '#23241f'; c.beginPath(); c.arc(0, 0, 2.2, 0, 7); c.fill();
     c.strokeStyle = '#111'; c.lineWidth = .5; for (let i = 0; i < 6; i++) { const q = i * 1.047; c.beginPath(); c.moveTo(Math.cos(q) * 2, Math.sin(q) * 2); c.lineTo(Math.cos(q) * 3.2, Math.sin(q) * 3.2); c.stroke(); }
@@ -238,16 +276,18 @@ function render() {
   c.lineJoin = 'round'; terrPath(c, a, b); c.strokeStyle = rgba(th.grassHi, .9); c.lineWidth = .8; c.stroke();
 
   for (const p of S.players) if (p.alive) drawTank(c, p);
+  drawLiquid(c);
+  drawWalls(c);
   for (const p of S.projectiles) drawProjectile(c, p);
   drawFx(c);
   drawParticles(c);
   for (const bl of S.blasts) {
-    const k = bl.t / bl.dur, r = bl.r * (.35 + .75 * Math.sqrt(k));
+    const r = Math.max(2, bl.rc), f = bl.t < bl.g ? 1 : Math.max(0, 1 - (bl.t - bl.g) / (bl.dur - bl.g));
     c.globalCompositeOperation = 'lighter';
-    const g = c.createRadialGradient(bl.x, bl.y, 0, bl.x, bl.y, r); g.addColorStop(0, `rgba(255,250,220,${1 - k})`); g.addColorStop(.45, `rgba(255,170,50,${.85 * (1 - k)})`); g.addColorStop(1, 'rgba(200,40,0,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(bl.x, bl.y, r, 0, 7); c.fill();
+    const g = c.createRadialGradient(bl.x, bl.y, 0, bl.x, bl.y, r * 1.15); g.addColorStop(0, `rgba(255,252,230,${f})`); g.addColorStop(.55, `rgba(255,190,70,${.9 * f})`); g.addColorStop(.85, `rgba(255,110,20,${.55 * f})`); g.addColorStop(1, 'rgba(200,40,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(bl.x, bl.y, r * 1.15, 0, 7); c.fill();
     c.globalCompositeOperation = 'source-over';
-    c.strokeStyle = `rgba(255,255,255,${.5 * (1 - k)})`; c.lineWidth = 1.2 * (1 - k) + .2; c.beginPath(); c.arc(bl.x, bl.y, bl.r * (.5 + 1.4 * k), 0, 7); c.stroke();
+    c.strokeStyle = `rgba(255,255,255,${.7 * f})`; c.lineWidth = Math.max(.5, 1.6 * f); c.beginPath(); c.arc(bl.x, bl.y, r, 0, 7); c.stroke();
   }
   drawOverlays(c);
 
@@ -324,9 +364,16 @@ function drawOverlays(c) {
   const p = S.cur;                                          // Zielhilfe für menschliche Spieler
   if (p && S.phase === 'aim' && !p.ai) {
     const m = muzzlePos(p), a = rad(p.angle), v = p.power * VEL_K; let x = m.x, y = m.y, vx = Math.cos(a) * v, vy = -Math.sin(a) * v;
-    for (let i = 0; i < 10; i++) {
+    const tr = p.trace;                                     // letzte eigene Flugbahn als Einschießhilfe
+    if (tr && tr.length > 3) {
+      c.save(); c.setLineDash([2.2 * k, 2.6 * k]); c.lineWidth = .7 * k; c.strokeStyle = 'rgba(255,225,150,.55)'; c.beginPath(); let pen = false;
+      for (let i = 0; i < tr.length; i++) { if (tr[i] === null) { pen = false; continue; } pen ? c.lineTo(tr[i], tr[i + 1]) : c.moveTo(tr[i], tr[i + 1]); pen = true; i++; }
+      c.stroke(); c.restore();
+    }
+    for (let i = 0; i < 12; i++) {
       for (let j = 0; j < 2; j++) { vy += GRAV / 60; x += vx / 60; y += vy / 60; }
-      c.fillStyle = `rgba(255,255,255,${.8 - i * .07})`; c.beginPath(); c.arc(x, y, (1.1 - i * .06) * k, 0, 7); c.fill();
+      const rr = (1.7 - i * .07) * k; c.fillStyle = `rgba(0,0,0,${.45 - i * .03})`; c.beginPath(); c.arc(x, y, rr + .5 * k, 0, 7); c.fill();
+      c.fillStyle = `rgba(255,${245 - i * 4},${200 - i * 8},${.95 - i * .06})`; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill();
     }
   }
   for (const t of S.texts) {

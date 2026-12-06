@@ -8,7 +8,7 @@ const UI = {
   cfg: null,
 
   defaults() {
-    return { rounds: 5, wind: 1, money: 3000, theme: 'random', count: 2,
+    return { rounds: 5, wind: 1, walls: 0, money: 3000, theme: 'random', count: 2,
       players: COLORS.map((c, i) => ({ name: i === 0 ? 'Spieler 1' : AI_NAMES[i - 1], ai: i === 0 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id })) };
   },
 
@@ -132,6 +132,7 @@ const UI = {
     this.seg('oCount', [2, 3, 4, 5, 6], c.count, v => v, v => c.count = v);
     this.seg('oRounds', [3, 5, 10], c.rounds, v => v, v => c.rounds = v);
     this.seg('oWind', [0, 1, 2], c.wind, v => ['AUS', 'BRISE', 'STURM'][v], v => c.wind = v);
+    this.seg('oWalls', [0, 1, 2], c.walls | 0, v => ['OFFEN', 'PRALLWAND', 'UMLAUF'][v], v => c.walls = v);
     this.seg('oMoney', [1500, 3000, 8000], c.money, v => fmt(v), v => c.money = v);
     const th = THEMES.find(t => t.id === c.theme); $('oTheme').textContent = th ? th.name.toUpperCase() : 'WECHSELND';
     const list = $('plist'); list.innerHTML = '';
@@ -153,7 +154,7 @@ const UI = {
     try { localStorage.setItem('brawltank.cfg', JSON.stringify(c)); } catch (e) { }
     S.themeSeed = (Math.random() * 5) | 0;
     this.show(null); $('hud').classList.remove('hidden'); CAM.userZ = 1.3;
-    newMatch({ rounds: c.rounds, wind: c.wind, money: c.money, theme: c.theme,
+    newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, money: c.money, theme: c.theme,
       players: c.players.slice(0, c.count).map((p, i) => ({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), ai: p.ai, color: p.color, model: p.model })) });
   },
 

@@ -196,3 +196,8 @@ body.tablet #btnWeapon .col { flex: 1; }
 #btnWeapon .col { overflow: hidden; } #wAmmo { flex: none; padding-left: 6px; }
 body.tablet #who .col { flex: none; } body.tablet #whoName { font-size: 23px; }
 body.tablet .ro { min-width: 62px; } body.tablet #btnFire { padding: 6px 26px 0; } body.tablet #wName { font-size: 16px; } body.tablet #bottom { gap: 10px; }
+.opts { overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+#sGo { margin-top: 0; }
+@media (max-height: 420px) { .opts { gap: 5px; } .seg .btn { padding: 5px 2px 3px; } .setupBody { padding: 7px 9px; } }
+#result .sheet, #pause .sheet { overflow-y: auto; touch-action: pan-y; }
+@media (max-height: 420px) { #rTable td { padding: 3px 8px 1px; } #rTable { margin: 4px 10px; } #pause .menuBtns { padding: 8px; gap: 7px; } }

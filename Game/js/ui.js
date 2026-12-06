@@ -1,0 +1,269 @@
+'use strict';
+/* ===== BrawlTank – Oberfläche & Eingabe ===== */
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString('de-DE');
+
+const UI = {
+  held: {}, paused: false, shopQueue: [], shopPlayer: null, drag: null, last: {},
+  cfg: null,
+
+  defaults() {
+    return { rounds: 5, wind: 1, money: 3000, theme: 'random', count: 2,
+      players: COLORS.map((c, i) => ({ name: i === 0 ? 'Spieler 1' : AI_NAMES[i - 1], ai: i === 0 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id })) };
+  },
+
+  init() {
+    cv = $('cv'); ctx = cv.getContext('2d');
+    try { this.cfg = JSON.parse(localStorage.getItem('brawltank.cfg')); SFX.on = localStorage.getItem('brawltank.sound') !== '0'; } catch (e) { }
+    if (!this.cfg || !this.cfg.players || this.cfg.players.length !== COLORS.length) this.cfg = this.defaults();
+    this.resize(); window.addEventListener('resize', () => this.resize());
+    document.addEventListener('pointerdown', () => SFX.init(), { passive: true });
+    document.addEventListener('gesturestart', e => e.preventDefault());
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('visibilitychange', () => { if (document.hidden && !S.demo && S.phase !== 'idle' && !this.paused && $('hud').className === '') this.pause(true); });
+
+    const tap = (id, fn) => $(id).addEventListener('click', () => { SFX.click(); fn(); });
+    tap('mStart', () => this.showSetup());
+    tap('mHelp', () => this.show('help'));
+    tap('hClose', () => this.show('menu'));
+    tap('sBack', () => this.show('menu'));
+    tap('sGo', () => this.startMatch());
+    tap('aClose', () => $('armory').classList.add('hidden'));
+    tap('btnWeapon', () => this.openArmory());
+    tap('btnPause', () => this.pause(true));
+    tap('pResume', () => this.pause(false));
+    tap('pQuit', () => { this.pause(false); this.toMenu(); });
+    tap('shDone', () => this.nextShop());
+    tap('rMenu', () => this.toMenu());
+    tap('rNext', () => this.afterResult());
+    const snd = () => { SFX.on = !SFX.on; try { localStorage.setItem('brawltank.sound', SFX.on ? '1' : '0'); } catch (e) { } this.syncSound(); };
+    tap('mSound', snd); tap('pSound', snd); this.syncSound();
+    $('btnFire').addEventListener('click', () => { const p = S.cur; if (p && !p.ai && S.phase === 'aim' && !this.paused) fire(p); });
+    tap('oTheme', () => { const ids = ['random', ...THEMES.map(t => t.id)]; this.cfg.theme = ids[(ids.indexOf(this.cfg.theme) + 1) % ids.length]; this.renderSetup(); });
+
+    // Halte-Tasten
+    document.querySelectorAll('[data-hold]').forEach(b => {
+      const k = b.dataset.hold;
+      const up = () => { delete this.held[k]; b.classList.remove('down'); };
+      b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); this.held[k] = 0; this.nudge(k, 1); SFX.tick(); });
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+    });
+    // Zielen per Ziehen
+    cv.addEventListener('pointerdown', e => { if (this.human()) this.drag = { x: e.clientX, y: e.clientY, on: false }; });
+    cv.addEventListener('pointermove', e => {
+      const d = this.drag; if (!d || !this.human()) return;
+      if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+      d.on = true;
+      const p = S.cur, wx = e.clientX * V.dpr / V.sc, wy = (e.clientY * V.dpr - V.oy) / V.sc, pv = pivotWorld(p);
+      const a = Math.atan2(pv.y - wy, wx - pv.x) * 180 / Math.PI;
+      p.angle = clamp(a < -90 ? 180 : a < 0 ? 0 : a, 0, 180);
+      p.power = clamp(Math.hypot(wx - pv.x, wy - pv.y) / 1.7, 5, 100);
+    });
+    const end = () => { this.drag = null; };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    window.addEventListener('keydown', e => {            // Tastatur (Simulator / Desktop)
+      const map = { ArrowLeft: 'angL', ArrowRight: 'angR', ArrowUp: 'pwU', ArrowDown: 'pwD', a: 'mvL', d: 'mvR' };
+      if (e.target.tagName === 'INPUT') return;
+      if (map[e.key]) { if (!(map[e.key] in this.held)) { this.held[map[e.key]] = 0; this.nudge(map[e.key], 1); } e.preventDefault(); }
+      if (e.key === ' ') { $('btnFire').click(); e.preventDefault(); }
+    });
+    window.addEventListener('keyup', e => { const map = { ArrowLeft: 'angL', ArrowRight: 'angR', ArrowUp: 'pwU', ArrowDown: 'pwD', a: 'mvL', d: 'mvR' }; if (map[e.key]) delete this.held[map[e.key]]; });
+
+    this.toMenu();
+    let last = performance.now();
+    const frame = t => {
+      const dt = Math.min(.034, (t - last) / 1000); last = t;
+      if (!this.paused) { this.tickHeld(dt); update(dt); }
+      render(); this.sync();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  },
+
+  human() { const p = S.cur; return !this.paused && !S.demo && p && !p.ai && S.phase === 'aim'; },
+
+  resize() {
+    V.dpr = Math.min(3, window.devicePixelRatio || 1);
+    V.cw = cv.width = Math.round(window.innerWidth * V.dpr); V.ch = cv.height = Math.round(window.innerHeight * V.dpr);
+    if (S.h) { layoutView(); renderBackground(); S.terrainDirty = true; }
+  },
+
+  show(id) {
+    for (const s of ['menu', 'setup', 'armory', 'shop', 'result', 'pause', 'help']) $(s).classList.toggle('hidden', s !== id);
+  },
+  syncSound() { $('mSound').textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS'); },
+
+  toMenu() {
+    this.paused = false; $('hud').classList.add('hidden'); this.show('menu');
+    S.themeSeed = (Math.random() * 5) | 0;
+    newMatch({ demo: true, rounds: 1e9, wind: 1, money: 0, theme: 'random',
+      players: shuffle(TANKS.slice()).slice(0, 4).map((t, i) => ({ name: AI_NAMES[i], ai: 2, color: COLORS[i].hex, model: t.id })) });
+  },
+
+  /* ----- Aufstellung ----- */
+  showSetup() { this.renderSetup(); this.show('setup'); },
+  seg(id, vals, cur, label, set) {
+    const el = $(id); el.innerHTML = '';
+    vals.forEach(v => { const b = document.createElement('button'); b.className = 'btn' + (v === cur ? ' on' : ''); b.textContent = label(v); b.onclick = () => { SFX.click(); set(v); this.renderSetup(); }; el.appendChild(b); });
+  },
+  renderSetup() {
+    const c = this.cfg;
+    this.seg('oCount', [2, 3, 4, 5, 6], c.count, v => v, v => c.count = v);
+    this.seg('oRounds', [3, 5, 10], c.rounds, v => v, v => c.rounds = v);
+    this.seg('oWind', [0, 1, 2], c.wind, v => ['AUS', 'BRISE', 'STURM'][v], v => c.wind = v);
+    this.seg('oMoney', [1500, 3000, 8000], c.money, v => fmt(v), v => c.money = v);
+    const th = THEMES.find(t => t.id === c.theme); $('oTheme').textContent = th ? th.name.toUpperCase() : 'WECHSELND';
+    const list = $('plist'); list.innerHTML = '';
+    c.players.slice(0, c.count).forEach((p, i) => {
+      const row = document.createElement('div'); row.className = 'prow';
+      const chip = document.createElement('i'); chip.style.background = p.color;
+      const cn = document.createElement('canvas'); cn.width = 198; cn.height = 102; this.tankPreview(cn, p, i);
+      const inp = document.createElement('input'); inp.value = p.name; inp.maxLength = 12; inp.autocapitalize = 'words'; inp.autocomplete = 'off'; inp.spellcheck = false;
+      inp.oninput = () => p.name = inp.value;
+      const tk = document.createElement('button'); tk.className = 'btn tk'; const model = TANKS.find(t => t.id === p.model); tk.textContent = model.name.toUpperCase();
+      tk.onclick = () => { SFX.click(); p.model = TANKS[(TANKS.indexOf(model) + 1) % TANKS.length].id; this.renderSetup(); };
+      const ty = document.createElement('button'); ty.className = 'btn ty'; ty.textContent = AI_LEVELS[p.ai].toUpperCase();
+      ty.onclick = () => { SFX.click(); p.ai = (p.ai + 1) % 4; this.renderSetup(); };
+      row.append(chip, cn, inp, tk, ty); list.appendChild(row);
+    });
+  },
+  tankPreview(cn, p, i) {
+    const x = cn.getContext('2d'), m = TANKS.find(t => t.id === p.model), s = cn.width / 50;
+    x.setTransform(s, 0, 0, s, 0, 0); x.translate(22, 23);
+    const pl = pivotLocal(m); x.save(); x.translate(pl.x, pl.y); x.rotate(-.2); drawBarrel(x, m, p.color, 0); x.restore();
+    drawTankBody(x, m, p.color, i);
+  },
+  startMatch() {
+    const c = this.cfg;
+    try { localStorage.setItem('brawltank.cfg', JSON.stringify(c)); } catch (e) { }
+    Object.keys(spriteCache).forEach(k => delete spriteCache[k]);
+    S.themeSeed = (Math.random() * 5) | 0;
+    this.show(null); $('hud').classList.remove('hidden');
+    newMatch({ rounds: c.rounds, wind: c.wind, money: c.money, theme: c.theme,
+      players: c.players.slice(0, c.count).map((p, i) => ({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), ai: p.ai, color: p.color, model: p.model })) });
+  },
+
+  /* ----- Gefecht ----- */
+  banner(txt, ms = 1700) { const b = $('banner'); b.textContent = txt; b.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => b.classList.remove('on'), ms); },
+  onRoundStart() { if (S.demo) return; this.last = {}; this.banner(`RUNDE ${S.round} / ${S.rounds} · ${S.theme.name.toUpperCase()}`, 1600); },
+  onTurn(p) {
+    if (S.demo) return;
+    this.held = {}; this.drag = null; $('armory').classList.add('hidden');
+    this.banner(p.name.toUpperCase() + (p.ai ? ' ZIELT …' : ' – FEUER FREI')); SFX.turn();
+    if (!p.ai) haptic('light');
+    drawIcon($('wIcon'), p.weapon);
+  },
+  onFire() { $('armory').classList.add('hidden'); },
+
+  nudge(k, n) {
+    const p = S.cur; if (!this.human()) return;
+    if (k === 'angL') p.angle = clamp(Math.round(p.angle) + n, 0, 180);
+    else if (k === 'angR') p.angle = clamp(Math.round(p.angle) - n, 0, 180);
+    else if (k === 'pwU') p.power = clamp(Math.round(p.power) + n, 5, 100);
+    else if (k === 'pwD') p.power = clamp(Math.round(p.power) - n, 5, 100);
+  },
+  tickHeld(dt) {
+    const p = S.cur; if (!this.human()) return;
+    for (const k in this.held) {
+      const t = (this.held[k] += dt);
+      if (k === 'mvL' || k === 'mvR') { moveTank(p, k === 'mvL' ? -1 : 1, dt); continue; }
+      if (t < .32) continue;
+      const rate = Math.min(60, 10 + (t - .32) * 45) * dt;
+      if (k === 'angL') p.angle = clamp(p.angle + rate, 0, 180); else if (k === 'angR') p.angle = clamp(p.angle - rate, 0, 180);
+      else if (k === 'pwU') p.power = clamp(p.power + rate, 5, 100); else if (k === 'pwD') p.power = clamp(p.power - rate, 5, 100);
+    }
+  },
+  set(id, v, prop = 'textContent') { if (this.last[id + prop] !== v) { this.last[id + prop] = v; $(id)[prop] = v; } },
+  sync() {
+    if (S.demo || !S.players.length) return;
+    const p = S.cur || this.lastCur; if (!p) return; this.lastCur = p;
+    this.set('whoName', p.name.toUpperCase()); this.set('whoTank', p.model.name.toUpperCase());
+    if (this.last.chip !== p.color) { this.last.chip = p.color; $('whoChip').style.background = p.color; }
+    const hp = Math.max(0, Math.round(p.hp)); this.set('hpTxt', `PANZERUNG ${hp}` + (p.shield > 0 ? ` +${Math.round(p.shield)}` : ''));
+    if (this.last.hp !== hp) { this.last.hp = hp; const s = $('hpBar').firstChild; s.style.width = hp + '%'; s.style.background = hp > 50 ? '' : hp > 25 ? '#e8b730' : '#e24b35'; }
+    this.set('money', fmt(p.money) + ' SOLD');
+    this.set('roundTxt', `RUNDE ${S.round}/${S.rounds}`);
+    const w = S.wind; this.set('windTxt', w === 0 ? 'WINDSTILL' : (w < 0 ? '◀ ' : '') + 'WIND ' + Math.abs(w) + (w > 0 ? ' ▶' : ''));
+    if (this.last.wind !== w) { this.last.wind = w; $('windL').style.setProperty('--w', (w < 0 ? -w * 10 : 0) + '%'); $('windR').style.setProperty('--w', (w > 0 ? w * 10 : 0) + '%'); }
+    const el = p.angle > 90 ? 180 - p.angle : p.angle;
+    this.set('angTxt', (p.angle > 90 ? '◀ ' : '') + Math.round(el) + '°' + (p.angle <= 90 ? ' ▶' : ''));
+    this.set('pwTxt', String(Math.round(p.power)));
+    if (this.last.pw !== Math.round(p.power)) { this.last.pw = Math.round(p.power); $('pwBar').firstChild.style.width = p.power + '%'; }
+    this.set('fuelTxt', String(Math.floor(p.inv.fuel || 0)));
+    const wd = WEAPONS[p.weapon]; this.set('wName', wd.name.toUpperCase()); this.set('wAmmo', wd.qty === Infinity ? '∞' : '×' + ammo(p, wd.id));
+    if (this.last.wicon !== p.weapon) { this.last.wicon = p.weapon; drawIcon($('wIcon'), p.weapon); }
+    const locked = !(S.phase === 'aim' && !p.ai);
+    if (this.last.locked !== locked) { this.last.locked = locked; $('bottom').classList.toggle('locked', locked); }
+  },
+
+  card(w, right, cls) {
+    const b = document.createElement('button'); b.className = 'card ' + (cls || '');
+    const cn = document.createElement('canvas'); cn.width = cn.height = 120; drawIcon(cn, w.id);
+    const mid = document.createElement('div'); mid.className = 'col'; mid.innerHTML = `<span class="nm">${w.name.toUpperCase()}</span><span class="ds">${w.desc}</span>`;
+    const pr = document.createElement('div'); pr.className = 'pr'; pr.innerHTML = right;
+    b.append(cn, mid, pr); return b;
+  },
+  openArmory() {
+    const p = S.cur; if (!this.human()) return;
+    const g = $('aGrid'); g.innerHTML = '';
+    WEAPON_LIST.forEach(w => {
+      const n = ammo(p, w.id); if (!n) return;
+      const passive = w.kind === 'passive', item = w.kind === 'item';
+      const b = this.card(w, `<b>${n === Infinity ? '∞' : '×' + Math.floor(n)}</b><small>${passive ? 'PASSIV' : item ? 'EINSETZEN' : 'LADEN'}</small>`, (p.weapon === w.id ? 'sel' : '') + (passive ? ' off' : ''));
+      b.onclick = () => {
+        if (passive) return;
+        if (item) { if (!useItem(p, w.id)) SFX.deny(); }
+        else { p.weapon = w.id; SFX.click(); }
+        $('armory').classList.add('hidden');
+      };
+      g.appendChild(b);
+    });
+    $('armory').classList.remove('hidden');
+  },
+  pause(on) { if (S.demo) return; this.paused = on; $('pause').classList.toggle('hidden', !on); },
+
+  /* ----- Wertung & Depot ----- */
+  table(final) {
+    const ps = S.players.slice().sort((a, b) => b.score - a.score);
+    $('rTable').innerHTML = `<tr><th>KOMMANDANT</th><th>${final ? 'SIEGE' : 'SCHADEN'}</th><th>ABSCHÜSSE</th><th>SOLD GESAMT</th></tr>` +
+      ps.map((p, i) => `<tr class="${(final ? i === 0 : p === S.roundWinner) ? 'win' : ''}"><td><i style="background:${p.color}"></i>${p.name.toUpperCase()}</td><td>${final ? p.wins : p.roundDmg}</td><td>${final ? p.kills : p.roundKills}</td><td>${fmt(p.score)}</td></tr>`).join('');
+    return ps;
+  },
+  showRoundEnd() {
+    const last = S.round >= S.rounds, w = S.roundWinner;
+    if (last) {
+      const ps = this.table(true);
+      $('rTitle').textContent = 'GEFECHT BEENDET'; $('rSub').textContent = `SIEGER: ${ps[0].name.toUpperCase()} · ${fmt(ps[0].score)} SOLD`;
+      $('rNext').textContent = 'NEUES GEFECHT';
+    } else {
+      this.table(false);
+      $('rTitle').textContent = `RUNDE ${S.round} VON ${S.rounds}`; $('rSub').textContent = w ? `${w.name.toUpperCase()} HÄLT DAS FELD · +1.500 SOLD` : 'KEIN ÜBERLEBENDER';
+      $('rNext').textContent = 'INS DEPOT';
+    }
+    this.show('result');
+  },
+  afterResult() {
+    if (S.round >= S.rounds) { $('hud').classList.add('hidden'); this.toMenu(); this.showSetup(); return; }
+    S.players.filter(p => p.ai).forEach(aiShop);
+    this.shopQueue = S.players.filter(p => !p.ai); this.nextShop();
+  },
+  nextShop() {
+    const p = this.shopQueue.shift();
+    if (!p) { this.show(null); startRound(); return; }
+    this.shopPlayer = p; this.renderShop(); this.show('shop');
+  },
+  renderShop() {
+    const p = this.shopPlayer, g = $('shGrid'), top = g.scrollTop; g.innerHTML = '';
+    $('shTitle').innerHTML = `DEPOT · <span style="color:${p.color}">${p.name.toUpperCase()}</span>`; $('shMoney').textContent = fmt(p.money) + ' SOLD';
+    $('shDone').textContent = this.shopQueue.length ? 'NÄCHSTER' : 'ABMARSCH';
+    WEAPON_LIST.filter(w => w.price > 0).forEach(w => {
+      const own = Math.floor(p.inv[w.id] || 0);
+      const b = this.card(w, `<b>${fmt(w.price)}</b><small>${w.qty > 1 ? w.qty + ' STK · ' : ''}BESITZ ${own}</small>`, p.money < w.price ? 'off' : '');
+      b.onclick = () => { if (buy(p, w.id)) { SFX.buy(); haptic('light'); this.renderShop(); } else SFX.deny(); };
+      g.appendChild(b);
+    });
+    g.scrollTop = top;
+  },
+};
+
+window.addEventListener('load', () => UI.init());

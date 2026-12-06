@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>BrawlTank: Multiplayer</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<!-- Gefechts-HUD -->
+<div id="hud" class="hidden">
+  <div id="top" class="panel">
+    <div id="who"><i id="whoChip"></i><div class="col"><b id="whoName"></b><small id="whoTank"></small></div>
+      <div class="col"><div id="hpBar" class="bar"><span></span></div><small id="hpTxt"></small></div></div>
+    <div id="mid"><small id="roundTxt"></small><div id="wind"><span id="windL"></span><b id="windTxt"></b><span id="windR"></span></div></div>
+    <div id="right"><b id="money"></b><button id="btnPause" class="btn sq">II</button></div>
+  </div>
+  <div id="banner"></div>
+  <div id="bottom" class="panel">
+    <div class="grp"><button class="btn sq" data-hold="mvL">◀</button><div class="ro"><small>DIESEL</small><b id="fuelTxt"></b></div><button class="btn sq" data-hold="mvR">▶</button></div>
+    <div class="grp"><button class="btn sq" data-hold="angL">↺</button><div class="ro"><small>WINKEL</small><b id="angTxt"></b></div><button class="btn sq" data-hold="angR">↻</button></div>
+    <div class="grp"><button class="btn sq" data-hold="pwD">−</button><div class="ro"><small>LADUNG</small><b id="pwTxt"></b><div id="pwBar" class="bar"><span></span></div></div><button class="btn sq" data-hold="pwU">+</button></div>
+    <button id="btnWeapon" class="btn"><canvas id="wIcon" width="96" height="96"></canvas><div class="col"><small>MUNITION</small><b id="wName"></b></div><em id="wAmmo"></em></button>
+    <button id="btnFire" class="btn">FEUER</button>
+  </div>
+</div>
+
+<!-- Hauptmenü -->
+<div id="menu" class="screen">
+  <div class="logo"><div class="l1">BRAWL<span>TANK</span></div><div class="l2"><i></i>MULTIPLAYER<i></i></div></div>
+  <div class="menuBtns">
+    <button class="btn big primary" id="mStart">GEFECHT STARTEN</button>
+    <button class="btn big" id="mHelp">FELDHANDBUCH</button>
+    <button class="btn big" id="mSound">TON: AN</button>
+  </div>
+  <div class="foot">Artillerie für 2–6 Kommandanten · ein Gerät</div>
+</div>
+
+<!-- Aufstellung -->
+<div id="setup" class="screen dim hidden">
+  <div class="sheet">
+    <header><h2>AUFSTELLUNG</h2><button class="btn" id="sBack">ZURÜCK</button></header>
+    <div class="setupBody">
+      <div id="plist"></div>
+      <div class="opts">
+        <div class="opt"><small>KOMMANDANTEN</small><div class="seg" id="oCount"></div></div>
+        <div class="opt"><small>RUNDEN</small><div class="seg" id="oRounds"></div></div>
+        <div class="opt"><small>WIND</small><div class="seg" id="oWind"></div></div>
+        <div class="opt"><small>STARTKAPITAL</small><div class="seg" id="oMoney"></div></div>
+        <div class="opt"><small>SCHAUPLATZ</small><button class="btn wide" id="oTheme"></button></div>
+        <button class="btn big primary" id="sGo">ABMARSCH</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Munitionswahl -->
+<div id="armory" class="screen dim hidden">
+  <div class="sheet"><header><h2>MUNITION &amp; AUSRÜSTUNG</h2><button class="btn" id="aClose">SCHLIESSEN</button></header><div class="grid" id="aGrid"></div></div>
+</div>
+
+<!-- Depot -->
+<div id="shop" class="screen dim hidden">
+  <div class="sheet"><header><h2 id="shTitle"></h2><b id="shMoney" class="cash"></b><button class="btn primary" id="shDone">FERTIG</button></header><div class="grid" id="shGrid"></div></div>
+</div>
+
+<!-- Rundenwertung / Endstand -->
+<div id="result" class="screen dim hidden">
+  <div class="sheet narrow"><header><h2 id="rTitle"></h2></header><div id="rSub"></div><table id="rTable"></table>
+    <div class="row"><button class="btn big" id="rMenu">HAUPTMENÜ</button><button class="btn big primary" id="rNext">WEITER</button></div></div>
+</div>
+
+<div id="pause" class="screen dim hidden">
+  <div class="sheet narrow"><header><h2>GEFECHTSPAUSE</h2></header>
+    <div class="menuBtns"><button class="btn big primary" id="pResume">FORTSETZEN</button><button class="btn big" id="pSound">TON: AN</button><button class="btn big" id="pQuit">GEFECHT ABBRECHEN</button></div></div>
+</div>
+
+<div id="help" class="screen dim hidden">
+  <div class="sheet"><header><h2>FELDHANDBUCH</h2><button class="btn" id="hClose">SCHLIESSEN</button></header>
+    <div class="helpBody">
+      <p><b>Ziel.</b> Reihum feuert jeder Kommandant einen Schuss. Wer als Letzter fährt, gewinnt die Runde. Treffer und Abschüsse bringen Sold – der beste Kontostand nach allen Runden gewinnt das Gefecht.</p>
+      <p><b>Zielen.</b> Finger über das Schlachtfeld ziehen: Richtung = Rohrwinkel, Abstand zum Panzer = Treibladung. Feinjustierung über <i>↺ ↻</i> und <i>− +</i> (gedrückt halten). Die Punkte zeigen nur den Anfang der Flugbahn – Wind und Schwerkraft erledigen den Rest.</p>
+      <p><b>Wind.</b> Die Anzeige oben zeigt Richtung und Stärke. Er wechselt mit jedem Zug.</p>
+      <p><b>Gelände.</b> Jeder Einschlag reißt einen Krater. Wem der Boden wegbricht, der stürzt – und nimmt Schaden, sofern kein Fallschirm an Bord ist.</p>
+      <p><b>Depot.</b> Zwischen den Runden wird eingekauft: von der 8,8-cm-Granate über Napalm und Katjuscha-Salven bis zur Zar-Bombe. Feldreparatur und Reaktivpanzerung kosten keinen Zug.</p>
+      <p><b>Verlegen.</b> Mit Diesel im Tank per <i>◀ ▶</i> die Stellung wechseln. Steile Hänge schafft die Kette nicht.</p>
+    </div></div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

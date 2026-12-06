@@ -1,0 +1,66 @@
+'use strict';
+/* ===== BrawlTank – Stammdaten ===== */
+const WORLD_H = 320;      // Welt-Höhe in Einheiten
+const FLOOR = 262;        // Grundgestein (darunter liegt die Bedienleiste)
+const GRAV = 170;
+const WIND_K = 5;         // Beschleunigung pro Wind-Einheit
+const VEL_K = 4.1;        // Mündungsgeschwindigkeit pro Ladungs-Punkt
+
+const COLORS = [
+  { id: 'rot', name: 'Rot', hex: '#c8372d' },
+  { id: 'blau', name: 'Blau', hex: '#2f6fc4' },
+  { id: 'gold', name: 'Gold', hex: '#d9a521' },
+  { id: 'gruen', name: 'Grün', hex: '#4c9a3a' },
+  { id: 'orange', name: 'Orange', hex: '#d8742a' },
+  { id: 'violett', name: 'Violett', hex: '#8a55c2' },
+];
+
+/* Panzer-Profile (rein kosmetisch, gleiche Werte für faires Spiel).
+   L=Wannenlänge, hh=Wannenhöhe, gl=Bugschräge, t=Turm, b=Rohr, wn/wr=Laufrollen */
+const TANKS = [
+  { id: 'leopard2', name: 'Leopard 2', origin: 'Deutschland · 1979', L: 30, hh: 5, gl: 6, t: { type: 'wedge', w: 16, h: 5.2, off: -1 }, b: { len: 20, w: 1.3, evac: .5 }, wn: 7, wr: 1.9, skirt: true },
+  { id: 'abrams', name: 'M1 Abrams', origin: 'USA · 1980', L: 30, hh: 4.6, gl: 7, t: { type: 'wedge', w: 17, h: 4.5, off: 0 }, b: { len: 18, w: 1.3, evac: .55 }, wn: 7, wr: 1.8, skirt: true },
+  { id: 't34', name: 'T-34/85', origin: 'Sowjetunion · 1944', L: 26, hh: 5.2, gl: 8, t: { type: 'cast', w: 11, h: 5.4, off: 2 }, b: { len: 15, w: 1.2 }, wn: 5, wr: 2.4 },
+  { id: 'tiger', name: 'Tiger I', origin: 'Deutschland · 1942', L: 27, hh: 6, gl: 2.5, t: { type: 'box', w: 13, h: 5.4, off: 0 }, b: { len: 18, w: 1.5, brake: true }, wn: 8, wr: 2.3 },
+  { id: 'sherman', name: 'M4 Sherman', origin: 'USA · 1942', L: 23, hh: 7, gl: 6, t: { type: 'cast', w: 10, h: 5, off: 1 }, b: { len: 11, w: 1.2 }, wn: 6, wr: 1.6, rollers: true },
+  { id: 'challenger2', name: 'Challenger 2', origin: 'Großbritannien · 1998', L: 30, hh: 5, gl: 6, t: { type: 'wedge', w: 17, h: 5, off: -.5 }, b: { len: 20, w: 1.4, evac: .35 }, wn: 6, wr: 2, skirt: true },
+  { id: 't72', name: 'T-72', origin: 'Sowjetunion · 1973', L: 27, hh: 4.4, gl: 8, t: { type: 'dome', w: 12, h: 4.2, off: 1 }, b: { len: 19, w: 1.2, evac: .4 }, wn: 6, wr: 2.1 },
+  { id: 'panther', name: 'Panther', origin: 'Deutschland · 1943', L: 27, hh: 5.8, gl: 8, t: { type: 'box', w: 12, h: 5.2, off: -.5 }, b: { len: 19, w: 1.3, brake: true }, wn: 8, wr: 2.3 },
+];
+
+/* Munition & Ausrüstung. kind steuert das Verhalten. */
+const WEAPON_LIST = [
+  { id: 'he75', name: 'Sprenggranate 7,5 cm', desc: 'Standardmunition. Unbegrenzt.', price: 0, qty: Infinity, kind: 'he', r: 20, dmg: 32 },
+  { id: 'he88', name: '8,8-cm-Granate', desc: 'Mehr Wucht, größerer Krater.', price: 600, qty: 5, kind: 'he', r: 30, dmg: 50 },
+  { id: 'roller', name: 'Rollmine', desc: 'Rollt hangabwärts ins Ziel.', price: 1000, qty: 3, kind: 'roller', r: 26, dmg: 48 },
+  { id: 'bunker', name: 'Bunkerbrecher', desc: 'Bohrt sich ein, zündet in der Tiefe.', price: 1400, qty: 3, kind: 'bunker', r: 27, dmg: 60 },
+  { id: 'katjuscha', name: 'Katjuscha-Salve', desc: 'Fünf Raketen in schneller Folge.', price: 1500, qty: 2, kind: 'he', r: 16, dmg: 22, salvo: 5, rocket: true },
+  { id: 'napalm', name: 'Napalm', desc: 'Brennt und fließt in jede Senke.', price: 1600, qty: 2, kind: 'napalm', r: 10, dmg: 0 },
+  { id: 'cluster', name: 'Streubombe', desc: 'Zerlegt sich am Scheitelpunkt.', price: 1800, qty: 2, kind: 'cluster', r: 15, dmg: 24 },
+  { id: 'v2', name: 'V2-Rakete', desc: 'Schwerer Gefechtskopf.', price: 2500, qty: 1, kind: 'he', r: 50, dmg: 90, rocket: true, big: true },
+  { id: 'airstrike', name: 'Luftschlag', desc: 'Rauchmarkierung ruft Jagdbomber.', price: 3000, qty: 1, kind: 'airstrike', r: 20, dmg: 34 },
+  { id: 'tsar', name: 'Zar-Bombe', desc: 'AN602. Geh in Deckung.', price: 9000, qty: 1, kind: 'tsar', r: 92, dmg: 220, big: true },
+  { id: 'dirt', name: 'Erdwall', desc: 'Schüttet Deckung auf.', price: 400, qty: 3, kind: 'dirt', r: 30, dmg: 0 },
+  { id: 'repair', name: 'Feldreparatur', desc: '+40 Panzerung. Kostet keinen Zug.', price: 900, qty: 1, kind: 'item' },
+  { id: 'shield', name: 'Reaktivpanzerung', desc: 'Schluckt 60 Schaden. Kostet keinen Zug.', price: 1200, qty: 1, kind: 'item' },
+  { id: 'chute', name: 'Fallschirm', desc: 'Verhindert Sturzschaden (automatisch).', price: 500, qty: 2, kind: 'passive' },
+  { id: 'fuel', name: 'Treibstoff', desc: '40 Einheiten Diesel zum Verlegen.', price: 400, qty: 40, kind: 'passive' },
+];
+const WEAPONS = {};
+WEAPON_LIST.forEach(w => WEAPONS[w.id] = w);
+
+const THEMES = [
+  { id: 'steppe', name: 'Steppe', sky: ['#5f7f96', '#9fb3b0', '#d9cfa9'], sun: { x: .72, y: 70, r: 16, c: '#fff3c9' }, far: ['#7d8f86', '#5f7164'], cloud: '#eef0e6',
+    soil: ['#6b5a3a', '#4f3f29', '#2e2419'], top: '#7a6a43', grass: '#5f7a34', grassHi: '#8fa64e', props: ['pine', 'pine', 'hedgehog', 'wire', 'pole'], rough: 1 },
+  { id: 'winter', name: 'Winter', sky: ['#7d8b99', '#b5bfc6', '#e3e6e4'], sun: { x: .3, y: 60, r: 12, c: '#ffffff' }, far: ['#a9b4bb', '#8794a0'], cloud: '#f5f7f8',
+    soil: ['#6a6259', '#48423c', '#292623'], top: '#8c8f8f', grass: '#e9eef0', grassHi: '#ffffff', props: ['bare', 'bare', 'hedgehog', 'wire', 'pole'], rough: .9, snow: true },
+  { id: 'desert', name: 'Wüste', sky: ['#4f86b5', '#c7c9a8', '#f0d59a'], sun: { x: .55, y: 48, r: 18, c: '#fffbe0' }, far: ['#c9a873', '#a8824f'], cloud: '#fbf3dc',
+    soil: ['#c59b58', '#9a7340', '#5a4124'], top: '#d9b36c', grass: '#e2c583', grassHi: '#f5e0a8', props: ['palm', 'rock', 'hedgehog', 'wire', 'rock'], rough: .7 },
+  { id: 'night', name: 'Nachtgefecht', sky: ['#070b18', '#111c33', '#2a3550'], moon: { x: .78, y: 55, r: 11 }, far: ['#1a2438', '#111a2a'], cloud: '#3a4664',
+    soil: ['#3a3a33', '#28281f', '#141410'], top: '#444638', grass: '#33452a', grassHi: '#55703f', props: ['pine', 'hedgehog', 'wire', 'pole', 'hedgehog'], rough: 1, night: true, skyline: true },
+  { id: 'city', name: 'Trümmerstadt', sky: ['#3b3d4f', '#a2705a', '#f0b56a'], sun: { x: .4, y: 150, r: 22, c: '#ffd9a0' }, far: ['#6b5049', '#3f3033'], cloud: '#d9a98a',
+    soil: ['#5e554c', '#403a34', '#221f1c'], top: '#6f665b', grass: '#575248', grassHi: '#8a8273', props: ['ruin', 'ruin', 'hedgehog', 'wire', 'pole'], rough: 1.1, skyline: true },
+];
+
+const AI_NAMES = ['Eisenfaust', 'Wüstenfuchs', 'Stahlwolf', 'Donnerkeil', 'Bulldogge', 'Nordwind', 'Feldmarschall', 'Hammer'];
+const AI_LEVELS = ['Mensch', 'KI · Rekrut', 'KI · Veteran', 'KI · Elite'];

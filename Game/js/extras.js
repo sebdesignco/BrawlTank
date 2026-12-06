@@ -116,7 +116,7 @@ const X = {
     S.players = this.unpackPlayers(sv.players); S.cur = null; UI.paused = false; UI.lastCur = null; UI.last = {};
     if (sv.stage === 'shop') {
       S.phase = 'idle'; S.liqSrc = []; $('hud').classList.add('hidden');
-      UI.shopQueue = S.players.filter(p => !p.ai); UI.nextShop(); return true;
+      UI.shopQueue = S.cfg.unlimited ? [] : S.players.filter(p => !p.ai); UI.nextShop(); return true;
     }
     S.theme = THEMES.find(t => t.id === sv.theme) || THEMES[0]; S.W = sv.W; S.h = Float32Array.from(sv.h); S.dirty = null;
     S.liq = new Float32Array(S.W + 1); S.liqSrc = []; S.liqOn = false; S.liqA = 1e9; S.liqB = -1e9; S.liqT = 0;

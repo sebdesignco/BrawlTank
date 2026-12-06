@@ -2,6 +2,7 @@
 /* ===== BrawlTank – Oberfläche & Eingabe ===== */
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('de-DE');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const UI = {
   held: {}, paused: false, speed: 1, shopQueue: [], shopPlayer: null, drag: null, last: {},
@@ -15,7 +16,8 @@ const UI = {
   init() {
     cv = $('cv'); ctx = cv.getContext('2d'); $('ver').textContent = $('loadVer').textContent = 'Version ' + VERSION;
     try { this.cfg = JSON.parse(localStorage.getItem('brawltank.cfg')); SFX.on = localStorage.getItem('brawltank.sound') !== '0'; } catch (e) { }
-    if (!this.cfg || !this.cfg.players || this.cfg.players.length !== COLORS.length || this.cfg.v !== 2) this.cfg = this.defaults();
+    if (!this.cfg || !Array.isArray(this.cfg.players) || this.cfg.players.length !== COLORS.length || this.cfg.v !== 2) this.cfg = this.defaults();
+    this.cleanCfg();
     this.resize(); window.addEventListener('resize', () => this.resize());
     for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(ev, () => SFX.init(), { passive: true, capture: true });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && SFX.ctx && SFX.ctx.state !== 'running') SFX.ctx.resume().catch(() => { }); });
@@ -26,23 +28,32 @@ const UI = {
     document.addEventListener('contextmenu', e => e.preventDefault());
     document.addEventListener('visibilitychange', () => { if (document.hidden && !S.demo && S.phase !== 'idle' && !this.paused && $('hud').className === '') this.pause(true); });
 
-    const tap = (id, fn) => $(id).addEventListener('click', () => { SFX.click(); fn(); });
+    // Doppeltipp-Schutz: kurz nach einem Bildschirmwechsel zählt ein Tipp nicht – sonst überspringt ein zweiter Tipp z. B. das Depot des nächsten Spielers
+    const tap = (id, fn) => $(id).addEventListener('click', () => { if (performance.now() - (this.shownAt || 0) < 320) return; SFX.click(); fn(); });
+    $('qNo').addEventListener('click', () => { SFX.click(); $('ask').classList.add('hidden'); this.askFn = null; });
+    $('qYes').addEventListener('click', () => { if (performance.now() - this.shownAt < 320) return; SFX.click(); $('ask').classList.add('hidden'); const f = this.askFn; this.askFn = null; if (f) f(); });
+    $('oopsGo').addEventListener('click', () => location.reload());
+    for (const id of ['armory', 'help', 'board']) $(id).addEventListener('click', e => { if (e.target === $(id)) { SFX.click(); id === 'armory' ? $(id).classList.add('hidden') : this.show('menu'); } });
+    tap('shUndo', () => this.undoBuy());
     tap('mStart', () => this.showSetup());
     tap('mHelp', () => this.show('help'));
-    tap('mResume', () => { if (!X.resume()) this.toMenu(); });
+    tap('mResume', () => { let ok = false; try { ok = X.resume(); } catch (e) { this.fail(e); X.clearSave(); } if (!ok) { this.toMenu(); this.ask('SPEICHERSTAND', 'Der Speicherstand ließ sich nicht laden und wurde verworfen.', 'VERSTANDEN', null); } });
     tap('mBoard', () => { $('bBody').innerHTML = X.boardHtml(); this.show('board'); });
     tap('bClose', () => this.show('menu'));
-    tap('bReset', () => { if (confirm('Bestenliste wirklich löschen?')) { X.resetStats(); $('bBody').innerHTML = X.boardHtml(); } });
+    tap('bReset', () => this.ask('BESTENLISTE LÖSCHEN', 'Alle Statistiken auf diesem Gerät werden gelöscht.', 'LÖSCHEN', () => { X.resetStats(); $('bBody').innerHTML = X.boardHtml(); }));
     tap('hClose', () => this.show('menu'));
     tap('sBack', () => this.show('menu'));
-    tap('sGo', () => this.startMatch());
+    tap('sGo', () => { if (X.hasSave()) this.ask('NEUES GEFECHT', 'Das gespeicherte Gefecht wird dabei überschrieben.', 'NEU BEGINNEN', () => this.startMatch()); else this.startMatch(); });
     tap('aClose', () => $('armory').classList.add('hidden'));
     tap('btnWeapon', () => this.openArmory());
     tap('btnPause', () => this.pause(true));
     tap('pResume', () => this.pause(false));
-    tap('pQuit', () => { this.pause(false); this.toMenu(); });
+    tap('pQuit', () => this.ask('GEFECHT VERLASSEN', 'Der Stand vom Beginn dieses Zuges bleibt gespeichert – im Hauptmenü geht es mit „Fortsetzen“ weiter.', 'VERLASSEN', () => { this.pause(false); this.toMenu(); }));
     tap('shDone', () => this.nextShop());
-    tap('rMenu', () => this.toMenu());
+    tap('rMenu', () => {
+      if (S.round >= S.rounds) { this.toMenu(); return; }
+      this.ask('GEFECHT VERLASSEN', 'Der Stand wird gesichert – im Hauptmenü geht es mit „Fortsetzen“ im Depot weiter.', 'VERLASSEN', () => { if (!S.cfg.unlimited) S.players.filter(p => p.ai).forEach(aiShop); X.saveShop(); this.toMenu(); });
+    });
     tap('rNext', () => this.afterResult());
     const snd = () => { SFX.on = !SFX.on; try { localStorage.setItem('brawltank.sound', SFX.on ? '1' : '0'); } catch (e) { } this.syncSound(); SFX.music(SFX.want); };
     tap('mSound', snd); tap('pSound', snd); this.syncSound();
@@ -92,6 +103,12 @@ const UI = {
     window.addEventListener('keydown', e => {            // Tastatur (Simulator / Desktop)
       const map = { ArrowLeft: 'angL', ArrowRight: 'angR', ArrowUp: 'pwU', ArrowDown: 'pwD', a: 'mvL', d: 'mvR' };
       if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'Escape') {
+        const open = id => !$(id).classList.contains('hidden');
+        if (open('ask')) $('qNo').click(); else if (open('armory')) $('armory').classList.add('hidden'); else if (open('help') || open('board') || open('setup')) this.show('menu');
+        else if (open('pause')) this.pause(false); else if (!S.demo && !open('shop') && !open('result') && !open('menu')) this.pause(true);
+        return;
+      }
       if (map[e.key]) { if (!(map[e.key] in this.held)) { this.held[map[e.key]] = 0; this.nudge(map[e.key], 1); } e.preventDefault(); }
       if (e.key === ' ') { this.fireNow(); e.preventDefault(); }
     });
@@ -100,11 +117,34 @@ const UI = {
     let last = performance.now();
     const frame = t => {
       const dt = Math.min(.034, (t - last) / 1000); last = t;
-      SFX.frame(); if (!this.paused) { this.tickHeld(dt); const k = X.timeK(dt); for (let i = this.human() || S.demo || k < 1 ? 1 : this.speed; i-- > 0;) update(dt * k); }
-      render(); this.sync();
+      // Ein Fehler in einem Bild darf die Schleife nicht anhalten; häufen sie sich, erscheint ein Hinweis zum Neuladen
+      try { SFX.frame(); if (!this.paused) { this.tickHeld(dt); const k = X.timeK(dt); for (let i = this.human() || S.demo || k < 1 ? 1 : this.speed; i-- > 0;) update(dt * k); } } catch (e) { this.fail(e); }
+      try { render(); this.sync(); } catch (e) { this.fail(e); }
       requestAnimationFrame(frame);
     };
     loadAssets(f => { $('loadBar').style.width = Math.round(f * 100) + '%'; }).then(() => { $('loading').classList.add('hidden'); this.toMenu(); requestAnimationFrame(frame); });
+  },
+
+  /* Gespeicherte Einstellungen können beschädigt oder von einem älteren Stand sein – alles auf gültige Werte zurückführen */
+  cleanCfg() {
+    const c = this.cfg, d = this.defaults(), pick = (v, list, def) => list.includes(v) ? v : def;
+    c.count = pick(c.count, [2, 3, 4, 5, 6], 4); c.rounds = pick(c.rounds, [3, 5, 10], 5); c.wind = pick(c.wind, [0, 1, 2], 1); c.money = pick(c.money, [25000, 50000, 100000], 50000);
+    c.walls = pick(c.walls | 0, [0, 1, 2, 3, 4], 0); c.theme = pick(c.theme, ['random', ...THEMES.map(t => t.id)], 'random');
+    c.players.forEach((p, i) => {
+      if (!p || typeof p !== 'object') p = c.players[i] = d.players[i];
+      p.name = String(p.name == null ? '' : p.name).slice(0, 12); p.ai = pick(p.ai, [0, 1, 2, 3], d.players[i].ai);
+      if (!TANKS.some(t => t.id === p.model)) p.model = d.players[i].model;
+      if (!/^#[0-9a-f]{6}$/i.test(p.color || '')) p.color = d.players[i].color;
+      p.por = pick(p.por, [0, 1, 2, 3, 4, 5, 6, 7], d.players[i].por);
+    });
+  },
+  /* Rückfrage im Stil des Spiels statt des Browser-Dialogs */
+  ask(title, text, yes, fn) {
+    $('qTitle').textContent = title; $('qText').textContent = text; $('qYes').textContent = yes; this.askFn = fn; this.shownAt = performance.now(); $('ask').classList.remove('hidden');
+  },
+  fail(e) {
+    this.errs = (this.errs || 0) + 1; if (window.console) console.error(e);
+    if (this.errs === 30) $('oops').classList.remove('hidden');
   },
 
   human() { const p = S.cur; return !this.paused && !S.demo && p && !p.ai && S.phase === 'aim'; },
@@ -121,6 +161,7 @@ const UI = {
   },
 
   show(id) {
+    this.shownAt = performance.now(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     for (const s of ['menu', 'setup', 'armory', 'shop', 'result', 'pause', 'help', 'board']) $(s).classList.toggle('hidden', s !== id);
   },
   syncSound() { $('mSound').textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS'); },
@@ -157,18 +198,31 @@ const UI = {
       const row = document.createElement('div'); row.className = 'prow';
       const chip = document.createElement('i'); chip.style.background = p.color;
       if (p.por === undefined) p.por = (i + 7) % 8;
-      const po = document.createElement('img'); po.className = 'por'; po.src = `assets/por_${p.por}.jpg`; po.alt = ''; po.onclick = () => { SFX.click(); p.por = (p.por + 1) % 8; this.renderSetup(); };
+      const po = document.createElement('img'); po.className = 'por'; po.src = `assets/por_${p.por}.jpg`; po.alt = ''; po.alt = 'Porträt wechseln'; po.onclick = () => { SFX.click(); p.por = (p.por + 1) % 8; this.renderSetup(); };
       const cn = document.createElement('canvas'); cn.width = 198; cn.height = 102; drawTankPreview(cn, TANKS.find(t => t.id === p.model), p.color);
       const sw = document.createElement('button'); sw.className = 'swatch'; sw.style.background = p.color; sw.setAttribute('aria-label', 'Farbe wechseln');
       const nextColor = () => { SFX.click(); const used = c.players.slice(0, c.count).filter(q => q !== p).map(q => q.color.toLowerCase()); let k = PALETTE.indexOf(p.color.toLowerCase()); for (let n = 0; n < PALETTE.length; n++) { k = (k + 1) % PALETTE.length; if (!used.includes(PALETTE[k])) break; } p.color = PALETTE[k]; this.renderSetup(); };
       sw.onclick = nextColor; cn.onclick = nextColor;
       const inp = document.createElement('input'); inp.value = p.name; inp.maxLength = 12; inp.autocapitalize = 'words'; inp.autocomplete = 'off'; inp.spellcheck = false;
+      inp.enterKeyHint = 'done'; inp.setAttribute('aria-label', 'Name Kommandant ' + (i + 1));
       inp.oninput = () => p.name = inp.value;
-      const tk = document.createElement('button'); tk.className = 'btn tk'; const model = TANKS.find(t => t.id === p.model); tk.textContent = model.name.toUpperCase();
+      inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+      inp.onfocus = () => { try { inp.select(); } catch (e) { } };
+      inp.onblur = () => { p.name = inp.value = inp.value.trim().replace(/\s+/g, ' '); window.scrollTo(0, 0); };   // nach der Bildschirmtastatur wieder an den Anfang – sonst bleibt die Seite verschoben
+      const tk = document.createElement('button'); tk.className = 'btn tk'; const model = TANKS.find(t => t.id === p.model); tk.textContent = model.name.toUpperCase(); tk.setAttribute('aria-label', 'Panzer: ' + model.name);
       tk.onclick = () => { SFX.click(); p.model = TANKS[(TANKS.indexOf(model) + 1) % TANKS.length].id; this.renderSetup(); };
       const ty = document.createElement('button'); ty.className = 'btn ty'; ty.textContent = AI_LEVELS[p.ai].toUpperCase();
       ty.onclick = () => { SFX.click(); p.ai = (p.ai + 1) % 4; this.renderSetup(); };
       po.style.borderColor = p.color; row.append(po, sw, cn, inp, tk, ty); list.appendChild(row);
+    });
+  },
+  /* Leere Namen füllen, gleiche Namen unterscheidbar machen – Bestenliste und Banner hängen am Namen */
+  roster(c) {
+    const seen = {};
+    return c.players.slice(0, c.count).map((p, i) => {
+      let name = (p.name || '').trim() || 'Spieler ' + (i + 1); const k = name.toLowerCase();
+      if (seen[k]) name = name.slice(0, 10) + ' ' + (++seen[k]); else seen[k] = 1;
+      return { name, ai: p.ai, color: p.color, model: p.model, por: p.por };
     });
   },
   startMatch() {
@@ -177,7 +231,7 @@ const UI = {
     S.themeSeed = (Math.random() * 5) | 0;
     CAM.userZ = 1.3; this.lastCur = null;
     newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, windFix: c.windFix | 0, unlimited: c.unlimited | 0, trace: c.trace | 0, events: c.events === 0 ? 0 : 1, money: c.money, theme: c.theme,
-      players: c.players.slice(0, c.count).map((p, i) => ({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), ai: p.ai, color: p.color, model: p.model, por: p.por })) }, true);
+      players: this.roster(c) }, true);
     if (c.unlimited) { stockAll(); this.shopQueue = []; this.nextShop(); return; }
     S.players.filter(p => p.ai).forEach(aiShop);             // Einkauf schon vor der ersten Runde
     this.shopQueue = S.players.filter(p => !p.ai); this.nextShop();
@@ -221,7 +275,7 @@ const UI = {
     if (this.last.chip !== p.color) { this.last.chip = p.color; $('whoChip').style.background = p.color; }
     if (this.last.por !== p.por) { this.last.por = p.por; $('whoPor').src = `assets/por_${p.por}.jpg`; }
     $('whoPor').style.borderColor = p.color;
-    const hp = Math.max(0, Math.round(p.hp)); this.set('hpTxt', (p.shield > 0 && !TABLET ? 'PZ ' : 'PANZERUNG ') + hp + (p.shield > 0 ? ` +${Math.round(p.shield)}` : ''));
+    const hp = Math.max(0, Math.round(p.hp)); this.set('hpTxt', (TABLET ? 'PANZERUNG ' : 'PZ ') + hp + (p.shield > 0 ? ` +${Math.round(p.shield)}` : ''));
     if (this.last.hp !== hp) { this.last.hp = hp; const s = $('hpBar').firstChild; s.style.width = hp + '%'; s.style.background = hp > 50 ? '' : hp > 25 ? '#e8b730' : '#e24b35'; }
     this.set('money', fmt(p.money) + ' SOLD');
     this.set('roundTxt', `RUNDE ${S.round}/${S.rounds}`);
@@ -257,7 +311,7 @@ const UI = {
 
   card(w, right, cls) {
     const b = document.createElement('button'); b.className = 'card ' + (cls || '');
-    const cn = document.createElement('canvas'); cn.width = cn.height = 120; drawIcon(cn, w.id);
+    const cn = document.createElement('canvas'); cn.width = cn.height = 120; drawIcon(cn, w.id); b.setAttribute('aria-label', w.name);
     const mid = document.createElement('div'); mid.className = 'col'; mid.innerHTML = `<span class="nm">${w.name.toUpperCase()}</span><span class="ds">${w.desc}</span>`;
     const pr = document.createElement('div'); pr.className = 'pr'; pr.innerHTML = right;
     b.append(cn, mid, pr); return b;
@@ -286,7 +340,7 @@ const UI = {
   table(final) {
     const ps = S.players.slice().sort((a, b) => b.score - a.score);
     $('rTable').innerHTML = `<tr><th>KOMMANDANT</th><th>${final ? 'SIEGE' : 'SCHADEN'}</th><th>ABSCHÜSSE</th><th>SOLD GESAMT</th></tr>` +
-      ps.map((p, i) => `<tr class="${(final ? i === 0 : p === S.roundWinner) ? 'win' : ''}"><td><i style="background:${p.color}"></i><img class="por" src="assets/por_${p.por}.jpg" alt="">${p.name.toUpperCase()}</td><td>${final ? p.wins : p.roundDmg}</td><td>${final ? p.kills : p.roundKills}</td><td>${fmt(p.score)}</td></tr>`).join('');
+      ps.map((p, i) => `<tr class="${(final ? i === 0 : p === S.roundWinner) ? 'win' : ''}"><td><i style="background:${p.color}"></i><img class="por" src="assets/por_${p.por}.jpg" alt="">${esc(p.name.toUpperCase())}</td><td>${final ? p.wins : p.roundDmg}</td><td>${final ? p.kills : p.roundKills}</td><td>${fmt(p.score)}</td></tr>`).join('');
     return ps;
   },
   showRoundEnd() {
@@ -302,7 +356,7 @@ const UI = {
       $('rNext').textContent = 'INS DEPOT'; $('rArt').innerHTML = ''; $('result').classList.remove('final');
     }
     const aw = S.awards || [];
-    $('rAwards').innerHTML = aw.map(a => `<div class="aw"><small>${a.title}</small><b style="color:${a.color}">${a.name.toUpperCase()}</b><em>${a.val}</em></div>`).join('') +
+    $('rAwards').innerHTML = aw.map(a => `<div class="aw"><small>${a.title}</small><b style="color:${a.color}">${esc(a.name.toUpperCase())}</b><em>${esc(a.val)}</em></div>`).join('') +
       (last ? '' : `<p>Sold für alle: 10.000 Grundsold, dazu 5.000 Aufholsold je Rang hinter dem Führenden.</p>`);
     this.show('result');
   },
@@ -315,19 +369,23 @@ const UI = {
   nextShop() {
     const p = this.shopQueue.shift();
     if (!p) { this.show(null); $('hud').classList.remove('hidden'); SFX.music('battle'); SFX.start(); startRound(); return; }
-    SFX.music('shop'); X.saveShop(); this.shopPlayer = p; this.renderShop(); this.show('shop');
+    SFX.music('shop'); X.saveShop(); this.shopPlayer = p; this.shopLog = []; $('shGrid').scrollTop = 0; this.renderShop(); this.show('shop');
   },
   renderShop() {
     const p = this.shopPlayer, g = $('shGrid'), top = g.scrollTop; g.innerHTML = '';
-    $('shTitle').innerHTML = `DEPOT · <span style="color:${p.color}">${p.name.toUpperCase()}</span>`; $('shMoney').textContent = fmt(p.money) + ' SOLD';
+    $('shTitle').innerHTML = `DEPOT · <span style="color:${p.color}">${esc(p.name.toUpperCase())}</span>`; $('shMoney').textContent = fmt(p.money) + ' SOLD';
     $('shDone').textContent = this.shopQueue.length ? 'NÄCHSTER' : 'ABMARSCH';
     WEAPON_LIST.filter(w => w.price > 0).forEach(w => {
       const own = Math.floor(p.inv[w.id] || 0);
       const b = this.card(w, `<b>${fmt(w.price)}</b><small>${w.qty > 1 ? w.qty + ' STK · ' : ''}BESITZ ${own}</small>`, p.money < w.price ? 'off' : '');
-      b.onclick = () => { if (buy(p, w.id)) { SFX.buy(); haptic('light'); this.renderShop(); } else SFX.deny(); };
+      b.onclick = () => { if (buy(p, w.id)) { this.shopLog.push(w.id); SFX.buy(); haptic('light'); this.renderShop(); } else { SFX.deny(); b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); } };
       g.appendChild(b);
     });
-    g.scrollTop = top;
+    g.scrollTop = top; $('shUndo').disabled = !this.shopLog.length;
+  },
+  undoBuy() {
+    const p = this.shopPlayer, id = this.shopLog.pop(), w = WEAPONS[id]; if (!p || !w) return;
+    p.money += w.price; p.inv[id] = Math.max(0, (p.inv[id] || 0) - w.qty); this.renderShop();
   },
 };
 

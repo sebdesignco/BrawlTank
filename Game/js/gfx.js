@@ -389,7 +389,7 @@ function drawParticles(c) {
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
 }
 
-const FONT = '"DIN Condensed","Avenir Next Condensed","Arial Narrow",sans-serif';
+const FONT = '"DIN Condensed","Avenir Next Condensed","Barlow Condensed","Arial Narrow",sans-serif';
 function drawTraces(c) {
   const k = Math.min(2.6, 1 / CAM.z); c.save(); c.lineWidth = .55 * k; c.lineJoin = 'round'; c.globalAlpha = .8;
   for (const tr of S.traces) {

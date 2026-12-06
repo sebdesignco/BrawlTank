@@ -2,7 +2,7 @@
    Seite, Skripte, Stil und version.txt: zuerst aus dem Netz (damit neue Stände sofort ankommen), ohne Netz aus dem Speicher.
    Bilder und Ton: sofort aus dem Speicher, im Hintergrund aufgefrischt. */
 const CACHE = 'brawltank-v1';
-const CORE = ['./', 'index.html', 'version.txt', 'manifest.webmanifest', 'css/style.css', 'js/data.js', 'js/sprites.js', 'js/audio.js', 'js/game.js', 'js/gfx.js', 'js/extras.js', 'js/ui.js'];
+const CORE = ['./', 'index.html', 'version.txt', 'manifest.webmanifest', 'css/style.css', 'js/data.js', 'js/sprites.js', 'js/audio.js', 'js/game.js', 'js/gfx.js', 'js/extras.js', 'js/ui.js', 'assets/font/barlow-condensed-latin-500-normal.woff2', 'assets/font/barlow-condensed-latin-700-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => { }).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

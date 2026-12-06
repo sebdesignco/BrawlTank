@@ -99,6 +99,7 @@ const UI = {
     const end = e => { pts.delete(e.pointerId); if (!pts.size) { mode = null; this.drag = null; } };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('wheel', e => { if (!TABLET) CAM.userZ = clamp(CAM.userZ * (e.deltaY < 0 ? 1.1 : .9), zMin(), 1.8); e.preventDefault(); }, { passive: false });
+    tap('btnSkip', () => { this.skipOn = true; SFX.mute = true; this.banner('KI-GEFECHT IM SCHNELLDURCHLAUF …', 60000); });
     tap('btnSpeed', () => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1; $('btnSpeed').textContent = this.speed + '×'; $('btnSpeed').classList.toggle('on', this.speed > 1); });
     tap('btnZoom', () => { CAM.userZ = CAM.userZ > zMin() * 1.25 ? zMin() : 1.3; if (S.cur) CAM.focusX = S.cur.x; });
     window.addEventListener('keydown', e => {            // Tastatur (Simulator / Desktop)
@@ -119,7 +120,9 @@ const UI = {
     const frame = t => {
       const dt = Math.min(.034, (t - last) / 1000); last = t;
       // Ein Fehler in einem Bild darf die Schleife nicht anhalten; häufen sie sich, erscheint ein Hinweis zum Neuladen
-      try { SFX.frame(); if (!this.paused) { this.tickHeld(dt); const k = X.timeK(dt); for (let i = this.human() || S.demo || k < 1 ? 1 : this.speed; i-- > 0;) update(dt * k); } } catch (e) { this.fail(e); }
+      try { if (this.skipOn && !this.paused) { const t0 = performance.now(); while (this.skipOn && performance.now() - t0 < 12) { update(.033); if (!this.aiOnly()) this.endSkip(); } }
+        if (!S.demo && S.phase === 'aim' && S.cur && !S.cur.alive) nextTurn();   // Sicherung: fällt der Panzer am Zug aus, geht es weiter
+        SFX.frame(); if (!this.paused && !this.skipOn) { this.tickHeld(dt); const k = X.timeK(dt); for (let i = this.human() || S.demo || k < 1 ? 1 : this.speed; i-- > 0;) update(dt * k); } } catch (e) { this.fail(e); }
       try { render(); this.sync(); } catch (e) { this.fail(e); }
       requestAnimationFrame(frame);
     };
@@ -148,6 +151,10 @@ const UI = {
     if (this.errs === 30) $('oops').classList.remove('hidden');
   },
 
+  /* Nur noch KI im Feld: der Rest der Runde lässt sich stumm im Schnelldurchlauf ausspielen */
+  aiOnly() { return !S.demo && S.players.length > 0 && (S.phase === 'intro' || S.phase === 'aim' || S.phase === 'firing') && S.players.every(p => p.ai || !p.alive); },
+  endSkip() { if (!this.skipOn) return; this.skipOn = false; SFX.mute = false; $('banner').classList.remove('on'); },
+
   human() { const p = S.cur; return !this.paused && !S.demo && p && !p.ai && S.phase === 'aim'; },
 
   resize() {
@@ -168,7 +175,7 @@ const UI = {
   syncSound() { $('mSound').textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS'); },
 
   toMenu() {
-    this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music('menu');
+    this.endSkip(); this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music('menu');
     const sv = X.hasSave(); $('mResume').classList.toggle('hidden', !sv); $('mStart').textContent = sv ? 'NEUES GEFECHT' : 'GEFECHT STARTEN'; $('mStart').classList.toggle('primary', !sv);
     S.themeSeed = (Math.random() * 5) | 0;
     newMatch({ demo: true, rounds: 1e9, wind: 1, money: 0, theme: 'random',
@@ -195,7 +202,7 @@ const UI = {
     if (!(c.money >= 10000)) c.money = 50000;
     this.seg('oMoney', [25000, 50000, 100000], c.money, v => v / 1000 + 'K', v => c.money = v);
     const th = THEMES.find(t => t.id === c.theme); $('oTheme').textContent = th ? th.name.toUpperCase() : 'WECHSELND';
-    $('setup').classList.toggle('advOpen', !!this.advOpen); $('oMore').textContent = this.advOpen ? 'WENIGER REGELN ▴' : 'WEITERE REGELN ▾'; $('oMore').setAttribute('aria-expanded', String(!!this.advOpen));
+    $('setup').classList.toggle('advOpen', !!this.advOpen); $('oMore').innerHTML = this.advOpen ? 'WENIGER REGELN <i class="tri u"></i>' : 'WEITERE REGELN <i class="tri d"></i>'; $('oMore').setAttribute('aria-expanded', String(!!this.advOpen));
     $('oSum').textContent = ['Wind: ' + ['aus', 'Brise', 'Sturm'][c.wind], ['Reihum', 'Salve'][c.sync | 0], 'Arsenal: ' + ['Depot', 'alles'][c.unlimited | 0], 'Grenze: ' + ['offen', 'Prallwand', 'Umlauf', 'Beton', 'Zufall'][c.walls | 0], 'Ereignisse ' + (c.events === 0 ? 'aus' : 'an')].join(' · ');
     const list = $('plist'); list.innerHTML = '';
     c.players.slice(0, c.count).forEach((p, i) => {
@@ -285,10 +292,10 @@ const UI = {
     if (this.last.hp !== hp) { this.last.hp = hp; const s = $('hpBar').firstChild; s.style.width = hp + '%'; s.style.background = hp > 50 ? '' : hp > 25 ? '#e8b730' : '#e24b35'; }
     this.set('money', fmt(p.money) + ' SOLD');
     this.set('roundTxt', `RUNDE ${S.round}/${S.rounds}`);
-    const w = S.wind; this.set('windTxt', w === 0 ? 'WINDSTILL' : (w < 0 ? '◀ ' : '') + 'WIND ' + Math.abs(w) + (w > 0 ? ' ▶' : ''));
+    const w = S.wind; this.set('windTxt', w === 0 ? 'WINDSTILL' : (w < 0 ? '<i class="tri l"></i> ' : '') + 'WIND ' + Math.abs(w) + (w > 0 ? ' <i class="tri r"></i>' : ''), 'innerHTML');
     if (this.last.wind !== w) { this.last.wind = w; $('windL').style.setProperty('--w', (w < 0 ? -w * 10 : 0) + '%'); $('windR').style.setProperty('--w', (w > 0 ? w * 10 : 0) + '%'); }
     const el = p.angle > 90 ? 180 - p.angle : p.angle;
-    this.set('angTxt', (p.angle > 90 ? '◀ ' : '') + Math.round(el) + '°' + (p.angle <= 90 ? ' ▶' : ''));
+    this.set('angTxt', (p.angle > 90 ? '<i class="tri l"></i> ' : '') + Math.round(el) + '°' + (p.angle <= 90 ? ' <i class="tri r"></i>' : ''), 'innerHTML');
     this.set('pwTxt', String(Math.round(p.power)));
     this.set('pwLbl', maxPower(p) < 100 ? 'LADUNG · MAX ' + maxPower(p) : 'LADUNG');
     if (this.last.pw !== Math.round(p.power)) { this.last.pw = Math.round(p.power); $('pwBar').firstChild.style.width = p.power + '%'; }
@@ -306,11 +313,12 @@ const UI = {
           const nm = document.createElement('b'); nm.textContent = q.name.toUpperCase();
           const bar = document.createElement('span'); const f = document.createElement('u'); const h = q.alive ? Math.max(0, Math.round(q.hp)) : 0;
           f.style.width = h + '%'; f.style.background = h > 50 ? '#6fd24f' : h > 25 ? '#e8b730' : '#e24b35'; bar.appendChild(f);
-          const em = document.createElement('em'); em.textContent = q.alive ? h : '✕';
+          const em = document.createElement('em'); em.textContent = q.alive ? h : '×';
           d.append(chip, nm, bar, em); el.appendChild(d);
         }
       }
     }
+    const sk = this.aiOnly() && !this.skipOn; if (this.last.skip !== sk) { this.last.skip = sk; $('btnSkip').classList.toggle('hidden', !sk); }
     const locked = !(S.phase === 'aim' && !p.ai);
     if (this.last.locked !== locked) { this.last.locked = locked; $('bottom').classList.toggle('locked', locked); }
   },
@@ -350,6 +358,7 @@ const UI = {
     return ps;
   },
   showRoundEnd() {
+    this.endSkip();
     const last = S.round >= S.rounds, w = S.roundWinner;
     if (last) {
       const ps = this.table(true);

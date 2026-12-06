@@ -152,7 +152,7 @@ const X = {
     }
     if (r < .64) {                                          // Windböe
       const wm = Math.max(5, [0, 5, 10][S.cfg.wind]); let w = Math.round(rnd(.5, 1) * wm) * (Math.random() < .5 ? -1 : 1); if (w === S.wind) w = -w;
-      S.wind = w; SFX.play('gust', .9); return ['WINDBÖE', 'Der Wind springt um: jetzt ' + (w < 0 ? '◀ ' : '') + Math.abs(w) + (w > 0 ? ' ▶' : '') + '. Neu zielen!'];
+      S.wind = w; SFX.play('gust', .9); return ['WINDBÖE', 'Der Wind springt um: jetzt Stärke ' + Math.abs(w) + ' nach ' + (w < 0 ? 'links' : 'rechts') + '. Neu zielen!'];
     }
     if (r < .8) {                                           // Blitz schlägt abseits der Panzer ein
       for (let i = 0; i < 30; i++) { const x = Math.round(rnd(30, S.W - 30)); if (free(x)) { this.warn = { x, t: 2.2 }; SFX.play('thunder', .35, 1.5); return ['BLITZWARNUNG', 'Gleich schlägt ' + this.where(x) + ' ein Blitz ein – die Stelle ist markiert.']; } }

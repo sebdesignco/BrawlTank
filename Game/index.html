@@ -14,7 +14,7 @@
 <script>
 /* Versionsstand dieser Seite. Beim Start wird version.txt ohne Zwischenspeicher geholt: steht dort etwas Neueres,
    lädt die Seite unter neuer Adresse frisch; Stil und Skripte hängen den Stand an, damit kein alter Stand aus dem Cache kommt. */
-window.BUILD = '2.4 · 06.12.2026';
+window.BUILD = '2.5 · 06.12.2026';
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () { });
 document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURIComponent(BUILD) + '">');
 </script>
@@ -28,15 +28,16 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
     <div id="who"><i id="whoChip"></i><img id="whoPor" class="por" alt=""><div class="col"><b id="whoName"></b><small id="whoTank"></small></div>
       <div class="col"><div id="hpBar" class="bar"><span></span></div><small id="hpTxt"></small></div></div>
     <div id="mid"><small id="roundTxt"></small><div id="wind"><span id="windL"></span><b id="windTxt"></b><span id="windR"></span></div></div>
-    <div id="right"><b id="money"></b><button id="btnSpeed" class="btn sq" aria-label="Zeitraffer">1×</button><button id="btnZoom" class="btn sq" aria-label="Ansicht wechseln">⤢</button><button id="btnPause" class="btn sq" aria-label="Pause">II</button></div>
+    <div id="right"><b id="money"></b><button id="btnSpeed" class="btn sq" aria-label="Zeitraffer">1×</button><button id="btnZoom" class="btn sq" aria-label="Ansicht wechseln"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><button id="btnPause" class="btn sq" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="6" y="4.5" width="4" height="15" rx="1"/><rect class="f" x="14" y="4.5" width="4" height="15" rx="1"/></svg></button></div>
   </div>
   <div id="roster"></div>
   <div id="banner" role="status" aria-live="polite"></div>
+  <button id="btnSkip" class="btn primary hidden">KI-GEFECHT ÜBERSPRINGEN</button>
   <div id="notice" role="status" aria-live="polite"><b id="nTitle"></b><span id="nText"></span></div>
   <div id="bottom" class="panel">
-    <div class="grp"><button class="btn sq" data-hold="mvL" aria-label="Nach links fahren">◀</button><div class="ro"><small>DIESEL</small><b id="fuelTxt"></b></div><button class="btn sq" data-hold="mvR" aria-label="Nach rechts fahren">▶</button></div>
-    <div class="grp"><button class="btn sq" data-hold="angL" aria-label="Rohr nach links">↺</button><div class="ro"><small>WINKEL</small><b id="angTxt"></b></div><button class="btn sq" data-hold="angR" aria-label="Rohr nach rechts">↻</button></div>
-    <div class="grp"><button class="btn sq" data-hold="pwD" aria-label="Ladung verringern">−</button><div class="ro"><small id="pwLbl">LADUNG</small><b id="pwTxt"></b><div id="pwBar" class="bar"><span></span></div></div><button class="btn sq" data-hold="pwU" aria-label="Ladung erhöhen">+</button></div>
+    <div class="grp"><button class="btn sq" data-hold="mvL" aria-label="Nach links fahren"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8H6M10.5 3.5 6 8l4.5 4.5"/><rect x="3" y="15.5" width="18" height="5.5" rx="2.75"/><circle class="f" cx="7.5" cy="18.25" r="1"/><circle class="f" cx="12" cy="18.25" r="1"/><circle class="f" cx="16.5" cy="18.25" r="1"/></svg></button><div class="ro"><small>DIESEL</small><b id="fuelTxt"></b></div><button class="btn sq" data-hold="mvR" aria-label="Nach rechts fahren"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h13M13.5 3.5 18 8l-4.5 4.5"/><rect x="3" y="15.5" width="18" height="5.5" rx="2.75"/><circle class="f" cx="7.5" cy="18.25" r="1"/><circle class="f" cx="12" cy="18.25" r="1"/><circle class="f" cx="16.5" cy="18.25" r="1"/></svg></button></div>
+    <div class="grp"><button class="btn sq" data-hold="angL" aria-label="Rohr nach links"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path class="b" d="M12 15.5 8.2 9.6"/><circle class="f" cx="12" cy="15.5" r="2"/></svg></button><div class="ro"><small>WINKEL</small><b id="angTxt"></b></div><button class="btn sq" data-hold="angR" aria-label="Rohr nach rechts"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path class="b" d="M12 15.5l3.8-5.9"/><circle class="f" cx="12" cy="15.5" r="2"/></svg></button></div>
+    <div class="grp"><button class="btn sq" data-hold="pwD" aria-label="Ladung verringern"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="b" d="M5 12h14"/></svg></button><div class="ro"><small id="pwLbl">LADUNG</small><b id="pwTxt"></b><div id="pwBar" class="bar"><span></span></div></div><button class="btn sq" data-hold="pwU" aria-label="Ladung erhöhen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="b" d="M5 12h14M12 5v14"/></svg></button></div>
     <button id="btnWeapon" class="btn" aria-label="Munition wählen"><canvas id="wIcon" width="96" height="96"></canvas><div class="col"><small>MUNITION</small><b id="wName"></b></div><em id="wAmmo"></em></button>
     <button id="btnFire" class="btn">FEUER</button>
   </div>
@@ -64,7 +65,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
 <!-- Aufstellung -->
 <div id="setup" class="screen dim hidden">
   <div class="sheet">
-    <header><h2>AUFSTELLUNG</h2><button class="btn" id="sBack">ZURÜCK</button><button class="btn primary" id="sGo">ABMARSCH ▶</button></header>
+    <header><h2>AUFSTELLUNG</h2><button class="btn" id="sBack">ZURÜCK</button><button class="btn primary" id="sGo">ABMARSCH</button></header>
     <div class="setupBody">
       <div id="plist"></div>
       <div class="opts">
@@ -92,7 +93,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
 
 <!-- Depot -->
 <div id="shop" class="screen dim hidden">
-  <div class="sheet"><header><h2 id="shTitle"></h2><b id="shMoney" class="cash"></b><button class="btn" id="shUndo" disabled aria-label="Letzten Kauf zurücknehmen">↶ ZURÜCK</button><button class="btn primary" id="shDone">FERTIG</button></header><div class="grid" id="shGrid"></div></div>
+  <div class="sheet"><header><h2 id="shTitle"></h2><b id="shMoney" class="cash"></b><button class="btn" id="shUndo" disabled aria-label="Letzten Kauf zurücknehmen">RÜCKGÄNGIG</button><button class="btn primary" id="shDone">FERTIG</button></header><div class="grid" id="shGrid"></div></div>
 </div>
 
 <!-- Rundenwertung / Endstand -->
@@ -122,9 +123,9 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
   <div class="sheet"><header><h2>FELDHANDBUCH</h2><button class="btn" id="hClose">SCHLIESSEN</button></header>
     <div class="helpBody">
       <p><b>Ziel.</b> Reihum feuert jeder Kommandant einen Schuss. Wer als Letzter fährt, gewinnt die Runde. Geld gibt es nur für Treffer und Abschüsse: 100 Sold je Schadenspunkt, dazu ein Kopfgeld von 10.000 bis 30.000 je nach Stärke der KI und 40.000 für einen menschlichen Gegner. Wer sich selbst zerstört, zahlt 10.000. Der höchste Verdienst nach allen Runden gewinnt das Gefecht.</p>
-      <p><b>Zielen.</b> Rohrwinkel und Treibladung über <i>↺ ↻</i> und <i>− +</i> (gedrückt halten). Der runde Feuerknopf feuert. Die Punkte zeigen nur den Anfang der Flugbahn – Wind und Schwerkraft erledigen den Rest.</p>
+      <p><b>Zielen.</b> Rohrwinkel und Treibladung über die Tasten neben „Winkel“ und „Ladung“ (gedrückt halten). Der runde Feuerknopf feuert. Die Punkte zeigen nur den Anfang der Flugbahn – Wind und Schwerkraft erledigen den Rest.</p>
       <p class="tabOnly"><b>Überblick.</b> Auf dem iPad liegt das gesamte Schlachtfeld fest im Bild – kein Zoomen, kein Scrollen. Fliegt ein Geschoss über den Bildrand, zeigt ein Pfeil oben seine Position und Höhe. Die Leiste unter der Kopfzeile zeigt alle Kommandanten mit Panzerung.</p>
-      <p class="phoneOnly"><b>Überblick.</b> Das Schlachtfeld ist mehrere Bildschirme breit. Mit zwei Fingern zoomen, über <i>⤢</i> zwischen Nah- und Gesamtansicht wechseln, auf der Übersichtskarte oben tippen oder ziehen, um die Kamera zu verschieben. Im Flug folgt die Kamera dem Geschoss.</p>
+      <p class="phoneOnly"><b>Überblick.</b> Das Schlachtfeld ist mehrere Bildschirme breit. Mit zwei Fingern zoomen, über die Ansichtstaste oben rechts zwischen Nah- und Gesamtansicht wechseln, auf der Übersichtskarte oben tippen oder ziehen, um die Kamera zu verschieben. Im Flug folgt die Kamera dem Geschoss.</p>
       <p><b>Wind.</b> Die Anzeige oben zeigt Richtung und Stärke. Er wechselt mit jedem Zug.</p>
       <p><b>Zugfolge.</b> Reihum: jeder Schuss wird sofort ausgetragen. Salve: erst legen alle Kommandanten Winkel und Ladung fest, dann feuern alle gleichzeitig.</p>
       <p><b>Schaden.</b> Entscheidend ist, wie nah der Einschlag liegt: Ein Volltreffer zerstört den Panzer sofort, daneben fällt der Schaden gleichmäßig bis zum Rand des Feuerballs auf null. Größere Waffen haben also vor allem den größeren Wirkradius. Die Panzerung ist zugleich die größte Treibladung, die ein Panzer noch verschießen kann – fällt sie unter 20, ist er zerstört. Trifft mehrere Durchgänge lang niemand mehr, setzt Verschleiß ein und kostet jeden Panzer pro Durchgang 8 Panzerung, bis die Runde entschieden ist.</p>
@@ -133,14 +134,15 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURICompon
       <p><b>Wetter und Ereignisse.</b> Jedes Ereignis wird mit einer Meldung samt Erklärung angekündigt; ein Blitz schlägt erst kurz nach der Warnung an der markierten Stelle ein. Regen löscht Feuer und sammelt sich in Kratern, Nebel und Dämmerung nehmen die Sicht, bei Gewitter schlagen Blitze ein. Mit eingeschalteten Zufallsereignissen fallen Versorgungskisten vom Himmel – wer hinfährt, bekommt den Inhalt –, und Böen drehen den Wind.</p>
       <p><b>Sold.</b> Geld gibt es für Schaden und Abschüsse. Nach jeder Runde erhalten alle 10.000 Grundsold und 5.000 Aufholsold je Rang hinter dem Führenden. Wer den Führenden abschießt, kassiert 20.000 Kopfgeld extra.</p>
       <p><b>Speicherstand.</b> Das Gefecht wird zu Beginn jedes Zuges gesichert. Im Hauptmenü setzt „Fortsetzen“ es an dieser Stelle fort.</p>
-      <p><b>Depot.</b> Ein Fehlkauf lässt sich mit <i>↶ Zurück</i> sofort zurücknehmen, solange das Depot offen ist.</p>
+      <p><b>Depot.</b> Ein Fehlkauf lässt sich mit „Rückgängig“ sofort zurücknehmen, solange das Depot offen ist.</p>
       <p><b>Feldgrenze.</b> Offen: Geschosse verlassen das Feld. Prallwand: sie prallen am Rand zurück. Umlauf: sie kommen auf der anderen Seite wieder herein. Beton: sie detonieren an der Wand. Zufall: jede Runde eine andere Grenze.</p>
       <p><b>Abwehr.</b> Reaktiv-, Verbund- und Keramikpanzerung schlucken 90, 95 bzw. 99 % jedes Treffers, bis ihr Vorrat von 100, 200 bzw. 300 Punkten verbraucht ist; eine neue Panzerung ersetzt die alte. Die Abfangdrohne schwebt über dem Panzer und stürzt sich auf das erste Geschoss, das ihr zu nahe kommt – danach ist sie verbraucht, und eine Explosion in ihrer Nähe holt sie ebenfalls vom Himmel. Mit der Gefechtsautomatik stehen Panzerung und Drohne schon bei Rundenbeginn. Den Fallschirm schaltest du in der Munitionswahl ein oder aus.</p>
       <p><b>Sondermunition.</b> Rollmine, Wühlmaus, Napalm, Streubombe und Splitterhagel gibt es in mehreren Stufen – die Punkte am Symbol zeigen die Stufe. Der Splitterhagel schleudert beim Einschlag Sprengsätze in alle Richtungen. Die Wühlmaus fräst vom Einschlag aus Gräben nach beiden Seiten und lässt Stellungen absacken. Der Rundumschlag ist eine Druckwelle, die langsam um den eigenen Panzer wächst – fester Radius, kein Eigenschaden, das Gelände bleibt stehen.</p>
+      <p><b>KI-Gefecht überspringen.</b> Sind nur noch KI-Panzer im Feld, erscheint die Taste „KI-Gefecht überspringen“. Der Rest der Runde wird dann stumm im Schnelldurchlauf ausgespielt – mit echtem Sieger, Sold und Statistik.</p>
       <p><b>Zeitraffer.</b> Über <i>1×</i> oben rechts laufen Flugphasen und KI-Züge mit doppeltem oder vierfachem Tempo. Beim eigenen Zielen gilt immer Normaltempo.</p>
       <p><b>Gelände.</b> Jeder Einschlag reißt einen Krater. Wem der Boden wegbricht, der stürzt – und nimmt Schaden, sofern kein Fallschirm an Bord ist.</p>
       <p><b>Depot.</b> Vor der ersten und zwischen den Runden wird eingekauft – mit Arsenal „Alles“ entfällt das Depot, jeder hat jede Runde volle Munition und je zwei Abwehrmittel an Bord: von der 8,8-cm-Granate über Napalm und Katjuscha-Salven bis zur Zar-Bombe. Der Lenkflugkörper sucht sich im Sinkflug selbst das nächste Ziel, der Hochenergielaser schießt schnurgerade durch Hügel hindurch (Ladung = Reichweite), die Räumladung sprengt Deckung weg, ohne Schaden anzurichten. Feldreparatur und Reaktivpanzerung kosten keinen Zug.</p>
-      <p><b>Verlegen.</b> Diesel gibt es im Depot. Mit Diesel im Tank per <i>◀ ▶</i> die Stellung wechseln. Steile Hänge schafft die Kette nicht.</p>
+      <p><b>Verlegen.</b> Diesel gibt es im Depot. Mit Diesel im Tank über die Fahrtasten neben „Diesel“ die Stellung wechseln. Steile Hänge schafft die Kette nicht.</p>
     </div></div>
 </div>
 

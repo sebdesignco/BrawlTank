@@ -110,7 +110,7 @@ const SFX = {
       const pr = this.el.play(); if (pr) pr.then(() => { this.unmuted = true; }).catch(() => { });
     } catch (e) { }
   },
-  ok() { return this.on && this.ctx && (this.ui || !(typeof S !== 'undefined' && S.demo)); },   // Demo-Gefecht hinter dem Menü bleibt stumm
+  ok() { return this.on && !this.mute && this.ctx && (this.ui || !(typeof S !== 'undefined' && S.demo)); },   // Demo-Gefecht hinter dem Menü bleibt stumm
   noise(dur, f0, f1, vol, type = 'lowpass', delay = 0) {
     if (!this.ok()) return;
     const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();

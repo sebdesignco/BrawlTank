@@ -9,7 +9,7 @@ const VEL_K = 5.6;
 const VIEW_TOP = 90;       // iPad-Gesamtansicht: oberste sichtbare Welt-Höhe
 let TABLET = false;       // iPad-Modus: ganzes Schlachtfeld fest im Bild, kein Zoom        // Mündungsgeschwindigkeit pro Ladungs-Punkt
 
-const VERSION = '1.9 · 06.12.2026';
+const VERSION = window.BUILD || '?';   // steht in index.html und version.txt
 const PALETTE = ['#c8372d', '#2f6fc4', '#d9a521', '#3f9a3f', '#8a4fc0', '#e07a1f', '#20a8a0', '#d05a9a', '#e8e4d4', '#6b6f76', '#7a5a34', '#9ab82e'];
 const COLORS = [
   { id: 'rot', name: 'Rot', hex: '#c8372d' },

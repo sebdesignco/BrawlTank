@@ -10,7 +10,12 @@
 <meta name="theme-color" content="#0c0d0a">
 <link rel="apple-touch-icon" href="assets/touch-icon.png">
 <title>BrawlTank: Multiplayer</title>
-<link rel="stylesheet" href="css/style.css">
+<script>
+/* Versionsstand dieser Seite. Beim Start wird version.txt ohne Zwischenspeicher geholt: steht dort etwas Neueres,
+   lädt die Seite unter neuer Adresse frisch; Stil und Skripte hängen den Stand an, damit kein alter Stand aus dem Cache kommt. */
+window.BUILD = '2.0 · 06.12.2026';
+document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURIComponent(BUILD) + '">');
+</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -114,11 +119,18 @@
     </div></div>
 </div>
 
-<script src="js/data.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/game.js"></script>
-<script src="js/gfx.js"></script>
-<script src="js/ui.js"></script>
+<script>
+(function () {
+  var boot = function (v) {
+    ['data', 'sprites', 'audio', 'game', 'gfx', 'ui'].forEach(function (n) { var e = document.createElement('script'); e.src = 'js/' + n + '.js?v=' + encodeURIComponent(v); e.async = false; document.body.appendChild(e); });
+  };
+  var seen = new URLSearchParams(location.search).get('v');
+  fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    var v = t.trim();
+    if (v && v !== BUILD && seen !== v) location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash);
+    else boot(v || BUILD);
+  }).catch(function () { boot(BUILD); });
+})();
+</script>
 </body>
 </html>

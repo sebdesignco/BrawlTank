@@ -323,4 +323,4 @@ const UI = {
   },
 };
 
-window.addEventListener('load', () => UI.init());
+if (document.readyState === 'complete') UI.init(); else window.addEventListener('load', () => UI.init());

@@ -16,10 +16,12 @@ function poly(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let 
 function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
 /* ---------- Assets ---------- */
+const ITEM_ART = ['repair', 'shield', 'shield2', 'shield3', 'drone', 'auto', 'chute', 'fuel'];
 function loadAssets(onProgress) {
   const files = { plane: 'plane.png', keyart: 'keyart.jpg', fx_boom: 'fx_boom.webp', fx_nuke: 'fx_nuke.webp' };
   for (const t of TANKS) { files['tank_' + t.id] = `tank_${t.id}.png`; files['gun_' + t.id] = `tank_${t.id}_gun.png`; }
   for (const n of Object.keys(SPRITE_META.props)) files['prop_' + n] = `prop_${n}.png`;
+  for (const n of ITEM_ART) files['item_' + n] = `item_${n}.png`;
   for (const th of THEMES) { files['bg_' + th.id] = `bg_${th.id}.jpg`; files['soil_' + th.soilTex] = `soil_${th.soilTex}.jpg`; }
   const keys = Object.keys(files); let done = 0;
   return Promise.all(keys.map(k => new Promise(res => {
@@ -447,7 +449,8 @@ function drawMinimap(c) {
 
 /* ---------- Symbole für Munition ---------- */
 function drawIcon(cnv, id) {
-  const c = cnv.getContext('2d'), s = cnv.width / 24, wd = WEAPONS[id] || {}; id = wd.icon || id; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, 24, 24);
+  const c = cnv.getContext('2d'), s = cnv.width / 24, wd = WEAPONS[id] || {}, art = IMG['item_' + id]; id = wd.icon || id; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, 24, 24);
+  if (art && art.naturalWidth) { c.imageSmoothingQuality = 'high'; c.drawImage(art, 1, 1, 22, 22); return; }
   c.lineCap = 'round'; c.lineJoin = 'round';
   const shell = (col, tip, k = 1) => { c.save(); c.translate(12, 12); c.rotate(-.7); c.scale(k, k); c.fillStyle = col; rrect(c, -8, -3, 11, 6, 1); c.fill(); c.fillStyle = tip; c.beginPath(); c.moveTo(3, -3); c.quadraticCurveTo(9, -2.6, 10, 0); c.quadraticCurveTo(9, 2.6, 3, 3); c.fill(); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(-8, -3, 2, 6); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(-6, -2.4, 12, 1); c.restore(); };
   const rocket = (col, k = 1) => { c.save(); c.translate(12, 12); c.rotate(-.7); c.scale(k, k); c.fillStyle = '#e9812d'; poly(c, [[-8, -1.6], [-12, 0], [-8, 1.6]]); c.fill(); c.fillStyle = col; rrect(c, -8, -2.3, 13, 4.6, 2); c.fill(); c.fillStyle = '#22241f'; poly(c, [[3, -2.3], [9, 0], [3, 2.3]]); c.fill(); poly(c, [[-8, -2.3], [-10.5, -5.5], [-5, -2.3]]); c.fill(); poly(c, [[-8, 2.3], [-10.5, 5.5], [-5, 2.3]]); c.fill(); c.restore(); };

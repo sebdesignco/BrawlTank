@@ -23,3 +23,17 @@ zerstörbares Gelände, Wind, Sold und Depot zwischen den Runden. Entwickelt fü
 - Ausrüstung: Feldreparatur, Reaktivpanzerung, Fallschirm, Treibstoff
 - Schauplätze: Steppe, Winter, Wüste, Nachtgefecht, Trümmerstadt
 - KI in drei Stufen: Rekrut, Veteran, Elite
+
+## Im Browser spielen (Safari)
+
+`Game/index.html` läuft ohne Build direkt im Browser. Zwei Darstellungen, automatisch nach Bildschirmgröße:
+
+- **iPhone** (Querformat): Kamera mit Zoom, Übersichtskarte, kompaktes HUD. Im Hochformat erscheint ein Dreh-Hinweis.
+- **iPad**: das gesamte Schlachtfeld liegt fest im Bild (kein Zoom, kein Scrollen), größeres HUD, Truppenleiste mit Panzerung aller Kommandanten, Pfeil-Anzeige für Geschosse oberhalb des Bildrands.
+
+Erzwingen lässt sich die Variante mit `#ipad` bzw. `#iphone` am Ende der Adresse.
+
+## Gelände
+
+Der Generator (`genTerrain` in `Game/js/game.js`) arbeitet mit Mittelpunktverschiebung und einem zufälligen Landschaftstyp
+(Gebirge, Hügel, Tafelberge, Schlucht, Zentralgipfel, Hang) und erzeugt Höhenunterschiede über fast die gesamte Bildhöhe.

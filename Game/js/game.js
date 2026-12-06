@@ -30,17 +30,36 @@ function newMatch(cfg) {
   startRound();
 }
 
+/* Geländegenerator: Mittelpunktverschiebung + Landschaftstyp – schroffe Silhouetten mit großem Höhenunterschied */
+const LANDFORMS = ['berge', 'berge', 'huegel', 'tafel', 'schlucht', 'gipfel', 'hang'];
 function genTerrain() {
-  const W = S.W, h = new Float32Array(W + 1), ro = S.theme.rough;
-  const base = rnd(405, 440);
-  const amp = [rnd(55, 95) * ro, rnd(22, 42) * ro, rnd(7, 14) * ro, 2.5];
-  const fr = [rnd(.0022, .0042), rnd(.007, .013), rnd(.024, .04), .11];
-  const ph = fr.map(() => rnd(0, 7));
-  for (let i = 0; i <= W; i++) {
-    let y = base;
-    for (let k = 0; k < 4; k++) y += amp[k] * Math.sin(i * fr[k] + ph[k]);
-    h[i] = clamp(y, 255, 525);
+  const W = S.W, n = W + 1, ro = clamp(S.theme.rough, .75, 1.1), type = S.landform = pick(LANDFORMS);
+  let size = 1; while (size < W) size *= 2;
+  const a = new Float32Array(size + 1), rough = type === 'huegel' ? .42 : type === 'berge' ? .58 : .5;
+  a[0] = rnd(-1, 1); a[size] = rnd(-1, 1);
+  for (let step = size, amp = 1.6; step > 1; step /= 2, amp *= rough)
+    for (let i = step / 2; i < size; i += step) a[i] = (a[i - step / 2] + a[i + step / 2]) / 2 + rnd(-1, 1) * amp;
+  const off = ((size - W) * Math.random()) | 0, v = new Float32Array(n);
+  const norm = () => { let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { lo = Math.min(lo, v[i]); hi = Math.max(hi, v[i]); } for (let i = 0; i < n; i++) v[i] = (v[i] - lo) / (hi - lo || 1); };
+  for (let i = 0; i < n; i++) v[i] = a[i + off];
+  norm();
+  const dir = Math.random() < .5 ? 1 : -1, steps = 3 + ((Math.random() * 3) | 0);
+  for (let i = 0; i < n; i++) {
+    const u = i / W, c = Math.abs(u * 2 - 1); let y = v[i];
+    if (type === 'berge') y = Math.pow(y, 1.35);
+    else if (type === 'tafel') { const q = y * steps, f = q - Math.floor(q), e = clamp((f - .38) / .24, 0, 1); y = (Math.floor(q) + e * e * (3 - 2 * e)) / steps; }
+    else if (type === 'schlucht') y = y * .45 + .75 * Math.pow(c, 1.6);
+    else if (type === 'gipfel') y = y * .45 + .8 * Math.pow(1 - c, 1.3);
+    else if (type === 'hang') y = y * .55 + .7 * (dir > 0 ? u : 1 - u);
+    v[i] = y;
   }
+  norm();
+  const low = rnd(505, 535), high = low - (low - rnd(185, 240)) * ro, h = new Float32Array(n);
+  for (let pass = type === 'berge' ? 2 : type === 'huegel' ? 8 : 4; pass-- > 0;) {
+    let prev = v[0];
+    for (let i = 1; i < W; i++) { const cur = v[i]; v[i] = (prev + cur * 2 + v[i + 1]) / 4; prev = cur; }
+  }
+  for (let i = 0; i < n; i++) h[i] = low + (high - low) * v[i];
   S.h = h;
 }
 
@@ -48,7 +67,7 @@ function startRound() {
   S.round++;
   const want = S.cfg.theme;
   S.theme = THEMES.find(t => t.id === want) || THEMES[(S.round - 1 + (S.themeSeed || 0)) % THEMES.length];
-  S.W = 1100 + 180 * S.players.length;
+  S.W = TABLET ? tabletWorldW() : 1100 + 180 * S.players.length;
   S.dirty = null;
   genTerrain();
   for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'scorch']) S[k].length = 0;
@@ -67,7 +86,7 @@ function startRound() {
   S.props.length = 0;
   for (let i = 0, c = Math.round(S.W / 42); i < c; i++) {
     const x = rnd(15, S.W - 15);
-    if (S.players.some(p => Math.abs(p.x - x) < 18)) continue;
+    if (S.players.some(p => Math.abs(p.x - x) < 18) || Math.abs(groundAt(x + 4) - groundAt(x - 4)) > 9) continue;
     const type = pick(S.theme.props); S.props.push({ x, y: groundAt(x), type, hu: PROP_SIZE[type][0], sink: PROP_SIZE[type][1], s: rnd(.8, 1.2), flip: Math.random() < .5 });
   }
   const wm = [0, 5, 10][S.cfg.wind];

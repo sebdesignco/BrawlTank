@@ -5,7 +5,9 @@ const VIEW_H = 320;       // sichtbare Höhe bei Zoom 1
 const FLOOR = 560;        // Grundgestein (darunter liegt die Bedienleiste)
 const GRAV = 170;
 const WIND_K = 4;         // Beschleunigung pro Wind-Einheit
-const VEL_K = 5.6;        // Mündungsgeschwindigkeit pro Ladungs-Punkt
+const VEL_K = 5.6;
+const VIEW_TOP = 90;       // iPad-Gesamtansicht: oberste sichtbare Welt-Höhe
+let TABLET = false;       // iPad-Modus: ganzes Schlachtfeld fest im Bild, kein Zoom        // Mündungsgeschwindigkeit pro Ladungs-Punkt
 
 const COLORS = [
   { id: 'rot', name: 'Rot', hex: '#c8372d' },

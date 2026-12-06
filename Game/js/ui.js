@@ -17,7 +17,10 @@ const UI = {
     try { this.cfg = JSON.parse(localStorage.getItem('brawltank.cfg')); SFX.on = localStorage.getItem('brawltank.sound') !== '0'; } catch (e) { }
     if (!this.cfg || !this.cfg.players || this.cfg.players.length !== COLORS.length) this.cfg = this.defaults();
     this.resize(); window.addEventListener('resize', () => this.resize());
-    document.addEventListener('pointerdown', () => SFX.init(), { passive: true });
+    for (const ev of ['pointerdown', 'touchend', 'click']) document.addEventListener(ev, () => SFX.init(), { passive: true });
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
+    if (window.visualViewport) visualViewport.addEventListener('resize', () => this.resize());
+    window.addEventListener('hashchange', () => { this.resize(); if (S.demo) this.toMenu(); });
     document.addEventListener('gesturestart', e => e.preventDefault());
     document.addEventListener('contextmenu', e => e.preventDefault());
     document.addEventListener('visibilitychange', () => { if (document.hidden && !S.demo && S.phase !== 'idle' && !this.paused && $('hud').className === '') this.pause(true); });
@@ -50,11 +53,11 @@ const UI = {
     });
     // Zielen per Ziehen · Zwei-Finger-Zoom · Übersichtskarte antippen
     const pts = new Map(); let mode = null, pinch = null;
-    const inMap = e => { const r = minimapRect(), x = e.clientX * V.dpr, y = e.clientY * V.dpr; return !S.demo && x > r.x - 8 && x < r.x + r.w + 8 && y > r.y - 6 && y < r.y + r.h + 10 ? r : null; };
+    const inMap = e => { const r = minimapRect(), x = e.clientX * V.dpr, y = e.clientY * V.dpr; return !S.demo && !TABLET && x > r.x - 8 && x < r.x + r.w + 8 && y > r.y - 6 && y < r.y + r.h + 10 ? r : null; };
     const panMap = (e, r) => { CAM.focusX = clamp((e.clientX * V.dpr - r.x) / r.w * S.W, 0, S.W); };
     cv.addEventListener('pointerdown', e => {
       pts.set(e.pointerId, e);
-      if (pts.size === 2) { const [p1, p2] = [...pts.values()]; mode = 'pinch'; pinch = { d: Math.hypot(p1.clientX - p2.clientX, p1.clientY - p2.clientY), z: CAM.userZ }; this.drag = null; return; }
+      if (pts.size === 2 && !TABLET) { const [p1, p2] = [...pts.values()]; mode = 'pinch'; pinch = { d: Math.hypot(p1.clientX - p2.clientX, p1.clientY - p2.clientY), z: CAM.userZ }; this.drag = null; return; }
       const r = inMap(e);
       if (r) { mode = 'map'; panMap(e, r); }
       else if (this.human()) { mode = 'aim'; this.drag = { x: e.clientX, y: e.clientY, on: false }; }
@@ -73,7 +76,7 @@ const UI = {
     });
     const end = e => { pts.delete(e.pointerId); if (!pts.size) { mode = null; this.drag = null; } };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-    cv.addEventListener('wheel', e => { CAM.userZ = clamp(CAM.userZ * (e.deltaY < 0 ? 1.1 : .9), zMin(), 1.8); e.preventDefault(); }, { passive: false });
+    cv.addEventListener('wheel', e => { if (!TABLET) CAM.userZ = clamp(CAM.userZ * (e.deltaY < 0 ? 1.1 : .9), zMin(), 1.8); e.preventDefault(); }, { passive: false });
     tap('btnZoom', () => { CAM.userZ = CAM.userZ > zMin() * 1.25 ? zMin() : 1.3; if (S.cur) CAM.focusX = S.cur.x; });
     window.addEventListener('keydown', e => {            // Tastatur (Simulator / Desktop)
       const map = { ArrowLeft: 'angL', ArrowRight: 'angR', ArrowUp: 'pwU', ArrowDown: 'pwD', a: 'mvL', d: 'mvR' };
@@ -98,7 +101,11 @@ const UI = {
   resize() {
     V.dpr = Math.min(3, window.devicePixelRatio || 1);
     V.cw = cv.width = Math.round(window.innerWidth * V.dpr); V.ch = cv.height = Math.round(window.innerHeight * V.dpr);
-    V.sc0 = V.ch / VIEW_H; V.hudT = 44 * V.dpr; V.hudB = 64 * V.dpr;
+    const hs = location.hash, was = TABLET;                  // #ipad / #iphone erzwingt die Variante
+    TABLET = hs === '#ipad' ? true : hs === '#iphone' ? false : Math.min(window.innerWidth, window.innerHeight) >= 600;
+    document.body.classList.toggle('tablet', TABLET);
+    V.sc0 = V.ch / VIEW_H; V.hudT = (TABLET ? 92 : 44) * V.dpr; V.hudB = (TABLET ? 92 : 64) * V.dpr;
+    if (was !== TABLET) this.last = {};
     if (S.h) snapCamera();
   },
 
@@ -199,7 +206,22 @@ const UI = {
     this.set('fuelTxt', String(Math.floor(p.inv.fuel || 0)));
     const wd = WEAPONS[p.weapon]; this.set('wName', wd.name.toUpperCase()); this.set('wAmmo', wd.qty === Infinity ? '∞' : '×' + ammo(p, wd.id));
     if (this.last.wicon !== p.weapon) { this.last.wicon = p.weapon; drawIcon($('wIcon'), p.weapon); }
-    const tb = $('top').offsetHeight, bb = $('bottom').offsetHeight; if (tb) { V.hudT = tb * V.dpr; V.hudB = bb * V.dpr; }
+    const tb = $('top').offsetHeight + (TABLET ? $('roster').offsetHeight : 0), bb = $('bottom').offsetHeight; if (tb) { V.hudT = tb * V.dpr; V.hudB = bb * V.dpr; }
+    if (TABLET) {                                           // Truppenübersicht
+      const key = S.players.map(q => (q.alive ? Math.round(q.hp) : 'x') + (q === S.cur ? '*' : '')).join('|') + S.round;
+      if (this.last.roster !== key) {
+        this.last.roster = key; const el = $('roster'); el.innerHTML = '';
+        for (const q of S.players) {
+          const d = document.createElement('div'); d.className = 'rp' + (q.alive ? '' : ' dead') + (q === S.cur ? ' cur' : '');
+          const chip = document.createElement('i'); chip.style.background = q.color;
+          const nm = document.createElement('b'); nm.textContent = q.name.toUpperCase();
+          const bar = document.createElement('span'); const f = document.createElement('u'); const h = q.alive ? Math.max(0, Math.round(q.hp)) : 0;
+          f.style.width = h + '%'; f.style.background = h > 50 ? '#6fd24f' : h > 25 ? '#e8b730' : '#e24b35'; bar.appendChild(f);
+          const em = document.createElement('em'); em.textContent = q.alive ? h : '✕';
+          d.append(chip, nm, bar, em); el.appendChild(d);
+        }
+      }
+    }
     const locked = !(S.phase === 'aim' && !p.ai);
     if (this.last.locked !== locked) { this.last.locked = locked; $('bottom').classList.toggle('locked', locked); }
   },

@@ -130,10 +130,17 @@ function renderTerrain() {
 
 /* ---------- Kamera ---------- */
 function zMin() { return Math.max(.3, V.cw / (S.W * V.sc0)); }
+/* iPad: Feldbreite so wählen, dass Breite und Höhe (VIEW_TOP…Grundgestein) genau zwischen die Leisten passen */
+function tabletWorldW() { return Math.round(clamp(V.cw / Math.max(1, V.ch - V.hudT - V.hudB) * (FLOOR + 8 - VIEW_TOP), 760, 1500)); }
 function hudBottomPx() { return S.demo ? 0 : V.hudB; }
 function updateCamera(dt) {
   let tx = CAM.focusX, tz = S.demo ? Math.max(zMin(), .8) : CAM.userZ;
   const hb = hudBottomPx(), ht = S.demo ? 0 : V.hudT, usable = V.ch - hb - ht;
+  if (TABLET) {                                             // feste Gesamtansicht
+    const sc = CAM.sc = Math.min(V.cw / S.W, (V.ch - V.hudT - V.hudB) / (FLOOR + 8 - VIEW_TOP - 60));
+    CAM.z = sc / V.sc0; CAM.x = S.W / 2; CAM.left = CAM.x - V.cw / sc / 2; CAM.top = FLOOR + 8 + V.hudB / sc - V.ch / sc; CAM.y = CAM.fy = 0;
+    return;
+  }
   const pts = [];
   for (const p of S.projectiles) pts.push(p, { x: p.x, y: groundAt(p.x) });
   for (const pl of S.planes) pts.push({ x: clamp(pl.x, 0, S.W), y: pl.y }, { x: pl.tx, y: groundAt(pl.tx) });
@@ -248,7 +255,7 @@ function render() {
   if (S.flash > 0) { c.fillStyle = `rgba(255,250,235,${Math.min(1, S.flash)})`; c.fillRect(0, 0, V.cw, V.ch); }
   const vg = c.createRadialGradient(V.cw / 2, V.ch / 2, V.ch * .45, V.cw / 2, V.ch / 2, V.cw * .62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.4)');
   c.fillStyle = vg; c.fillRect(0, 0, V.cw, V.ch);
-  if (!S.demo) drawMinimap(c);
+  if (TABLET) drawOffscreen(c); else if (!S.demo) drawMinimap(c);
 }
 
 const puffs = {};
@@ -307,6 +314,20 @@ function drawOverlays(c) {
     c.lineWidth = 1.2 * k; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(t.txt, t.x, t.y - q * 16); c.fillStyle = t.color; c.fillText(t.txt, t.x, t.y - q * 16);
   }
   c.globalAlpha = 1;
+}
+
+/* Geschosse oberhalb des Bildes: Pfeil mit Höhe am oberen Rand (iPad-Gesamtansicht) */
+function drawOffscreen(c) {
+  const top = (S.demo ? 0 : V.hudT) + 6 * V.dpr, d = V.dpr;
+  c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `bold ${12 * d}px ${FONT}`;
+  for (const p of S.projectiles) {
+    const sy = (p.y - CAM.top) * CAM.sc; if (sy >= top - 6 * d) continue;
+    const sx = clamp((p.x - CAM.left) * CAM.sc, 14 * d, V.cw - 14 * d);
+    c.fillStyle = '#f2c14e'; c.strokeStyle = 'rgba(0,0,0,.85)'; c.lineWidth = 1.5 * d;
+    c.beginPath(); c.moveTo(sx, top); c.lineTo(sx + 7 * d, top + 11 * d); c.lineTo(sx - 7 * d, top + 11 * d); c.closePath(); c.stroke(); c.fill();
+    const t = Math.round((CAM.top + top / CAM.sc - p.y) / 10) * 10 + ' m';
+    c.lineWidth = 3 * d; c.strokeText(t, sx, top + 14 * d); c.fillStyle = '#fff'; c.fillText(t, sx, top + 14 * d);
+  }
 }
 
 /* ---------- Übersichtskarte ---------- */

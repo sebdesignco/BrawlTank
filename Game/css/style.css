@@ -121,3 +121,77 @@ b { font-weight: 700; letter-spacing: .04em; }
 .helpBody { padding: 8px 16px; overflow-y: auto; touch-action: pan-y; font: 14px/1.4 -apple-system, "Helvetica Neue", sans-serif; color: #d9d5c3; }
 .helpBody p { margin: 7px 0; } .helpBody b { color: var(--amber); font-family: var(--font); font-size: 16px; letter-spacing: .08em; }
 #pause .menuBtns { flex-direction: column; padding: 14px; }
+
+/* Hochformat-Hinweis (nur Telefon) */
+#roster { display: none; }
+#rotate { display: none; position: fixed; inset: 0; z-index: 20; background: #0c0d0a; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+#rotate b { font-size: 26px; letter-spacing: .16em; color: var(--amber); }
+#rotate .ph { width: 54px; height: 96px; border: 3px solid var(--txt); border-radius: 10px; animation: rot 2.2s ease-in-out infinite; }
+@keyframes rot { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) { body:not(.tablet) #rotate { display: flex; } }
+body.tablet .phoneOnly, body:not(.tablet) .tabOnly { display: none; }
+
+/* ===== iPad: größere, klarere Bedienung · ganzes Schlachtfeld im Bild ===== */
+body.tablet small { font-size: 12px; }
+body.tablet .btn { font-size: 18px; padding: 10px 16px 7px; }
+body.tablet .btn.big { font-size: 26px; padding: 15px 36px 11px; }
+body.tablet .btn.sq { width: 54px; height: 54px; font-size: 26px; padding: 0; }
+body.tablet .bar { height: 9px; }
+body.tablet #top { height: calc(60px + var(--st)); padding-left: calc(18px + var(--sl)); padding-right: calc(18px + var(--sr)); }
+body.tablet #whoChip { width: 11px; height: 38px; }
+body.tablet #whoName { font-size: 26px; }
+body.tablet #who { gap: 14px; }
+body.tablet #hpBar { width: 170px; }
+body.tablet #windTxt { font-size: 22px; min-width: 100px; }
+body.tablet #windL, body.tablet #windR { width: 90px; height: 8px; }
+body.tablet #money { font-size: 24px; }
+body.tablet #btnZoom { display: none; }
+body.tablet #btnPause { width: 46px; height: 40px; font-size: 17px; }
+body.tablet #roster { display: flex; position: absolute; top: calc(60px + var(--st)); left: 0; right: 0; height: 32px; padding: 0 calc(12px + var(--sr)) 0 calc(12px + var(--sl)); gap: 6px; align-items: center; background: rgba(12,14,10,.72); border-bottom: 1px solid #000; }
+.rp { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 3px 8px 2px; border-radius: 3px; border: 1px solid transparent; }
+.rp i { width: 9px; height: 18px; border: 1px solid #000; border-radius: 2px; flex: none; }
+.rp b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; padding-top: 2px; }
+.rp span { flex: 1; min-width: 24px; height: 7px; background: #10120e; border: 1px solid #000; border-radius: 2px; overflow: hidden; }
+.rp u { display: block; height: 100%; }
+.rp em { font-style: normal; font-size: 15px; color: var(--amber); width: 26px; text-align: right; font-variant-numeric: tabular-nums; line-height: 1; padding-top: 2px; }
+.rp.cur { border-color: var(--amber); background: rgba(242,193,78,.16); }
+.rp.dead { opacity: .38; }
+body.tablet #banner { top: calc(112px + var(--st)); font-size: 28px; padding: 8px 30px 5px; }
+body.tablet #bottom { padding: 12px calc(18px + var(--sr)) calc(12px + var(--sb)) calc(18px + var(--sl)); gap: 14px; }
+body.tablet .grp { gap: 8px; padding: 6px; }
+body.tablet .ro { min-width: 78px; }
+body.tablet .ro b { font-size: 30px; }
+body.tablet #pwBar { height: 6px; }
+body.tablet #btnWeapon { height: 68px; gap: 12px; padding: 4px 16px 4px 10px; }
+body.tablet #btnWeapon canvas { width: 52px; height: 52px; }
+body.tablet #wName { font-size: 20px; }
+body.tablet #wAmmo { font-size: 26px; }
+body.tablet #btnFire { height: 68px; font-size: 34px; padding: 6px 40px 0; }
+body.tablet .l1 { font-size: 150px; }
+body.tablet .l2 { font-size: 28px; } body.tablet .l2 i { width: 150px; height: 9px; }
+body.tablet .foot { font-size: 15px; bottom: calc(16px + var(--sb)); }
+body.tablet .sheet { max-width: 1040px; max-height: 92%; }
+body.tablet .sheet.narrow { max-width: 680px; }
+body.tablet .sheet header { padding: 13px 18px 10px; }
+body.tablet .sheet h2 { font-size: 30px; }
+body.tablet .grid { grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 14px; }
+body.tablet .card { padding: 10px 12px; gap: 10px; }
+body.tablet .card canvas { width: 52px; height: 52px; }
+body.tablet .card .nm { font-size: 19px; } body.tablet .card .ds { font-size: 13px; } body.tablet .card .pr b { font-size: 19px; }
+body.tablet .setupBody { gap: 16px; padding: 14px; }
+body.tablet #plist { gap: 8px; }
+body.tablet .prow { padding: 6px 8px; gap: 9px; }
+body.tablet .prow canvas { width: 96px; height: 50px; }
+body.tablet .prow input { font-size: 21px; padding: 9px 10px 5px; }
+body.tablet .prow .btn { font-size: 16px; padding: 11px 10px 8px; }
+body.tablet .prow .tk { width: 140px; } body.tablet .prow .ty { width: 132px; }
+body.tablet .opts { gap: 12px; }
+body.tablet .seg .btn { font-size: 18px; padding: 10px 2px 7px; }
+body.tablet #rSub { font-size: 22px; padding: 14px 20px 0; }
+body.tablet #rTable { font-size: 21px; } body.tablet #rTable th { font-size: 12px; } body.tablet #rTable td { padding: 8px 10px 5px; }
+body.tablet .row { padding: 8px 16px 16px; }
+body.tablet .helpBody { font-size: 17px; padding: 12px 22px; } body.tablet .helpBody b { font-size: 20px; }
+body.tablet #wName { font-size: 17px; line-height: 1.05; }
+body.tablet #btnWeapon .col { flex: 1; }
+#btnWeapon .col { overflow: hidden; } #wAmmo { flex: none; padding-left: 6px; }
+body.tablet #who .col { flex: none; } body.tablet #whoName { font-size: 23px; }

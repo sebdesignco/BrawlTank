@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BrawlTank">
+<meta name="theme-color" content="#0c0d0a">
+<link rel="apple-touch-icon" href="assets/touch-icon.png">
 <title>BrawlTank: Multiplayer</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -18,6 +23,7 @@
     <div id="mid"><small id="roundTxt"></small><div id="wind"><span id="windL"></span><b id="windTxt"></b><span id="windR"></span></div></div>
     <div id="right"><b id="money"></b><button id="btnZoom" class="btn sq">⤢</button><button id="btnPause" class="btn sq">II</button></div>
   </div>
+  <div id="roster"></div>
   <div id="banner"></div>
   <div id="bottom" class="panel">
     <div class="grp"><button class="btn sq" data-hold="mvL">◀</button><div class="ro"><small>DIESEL</small><b id="fuelTxt"></b></div><button class="btn sq" data-hold="mvR">▶</button></div>
@@ -29,6 +35,8 @@
 </div>
 
 <div id="loading" class="screen"><div class="logo"><div class="l1">BRAWL<span>TANK</span></div></div><div class="bar" style="width:240px;margin-top:18px"><span id="loadBar" style="width:0"></span></div></div>
+
+<div id="rotate"><div class="ph"></div><b>GERÄT DREHEN</b><small>BrawlTank wird im Querformat gespielt</small></div>
 
 <!-- Hauptmenü -->
 <div id="menu" class="screen hidden">
@@ -85,7 +93,8 @@
     <div class="helpBody">
       <p><b>Ziel.</b> Reihum feuert jeder Kommandant einen Schuss. Wer als Letzter fährt, gewinnt die Runde. Treffer und Abschüsse bringen Sold – der beste Kontostand nach allen Runden gewinnt das Gefecht.</p>
       <p><b>Zielen.</b> Finger über das Schlachtfeld ziehen: Richtung = Rohrwinkel, Abstand zum Panzer = Treibladung. Feinjustierung über <i>↺ ↻</i> und <i>− +</i> (gedrückt halten). Die Punkte zeigen nur den Anfang der Flugbahn – Wind und Schwerkraft erledigen den Rest.</p>
-      <p><b>Überblick.</b> Das Schlachtfeld ist mehrere Bildschirme breit. Mit zwei Fingern zoomen, über <i>⤢</i> zwischen Nah- und Gesamtansicht wechseln, auf der Übersichtskarte oben tippen oder ziehen, um die Kamera zu verschieben. Im Flug folgt die Kamera dem Geschoss.</p>
+      <p class="tabOnly"><b>Überblick.</b> Auf dem iPad liegt das gesamte Schlachtfeld fest im Bild – kein Zoomen, kein Scrollen. Fliegt ein Geschoss über den Bildrand, zeigt ein Pfeil oben seine Position und Höhe. Die Leiste unter der Kopfzeile zeigt alle Kommandanten mit Panzerung.</p>
+      <p class="phoneOnly"><b>Überblick.</b> Das Schlachtfeld ist mehrere Bildschirme breit. Mit zwei Fingern zoomen, über <i>⤢</i> zwischen Nah- und Gesamtansicht wechseln, auf der Übersichtskarte oben tippen oder ziehen, um die Kamera zu verschieben. Im Flug folgt die Kamera dem Geschoss.</p>
       <p><b>Wind.</b> Die Anzeige oben zeigt Richtung und Stärke. Er wechselt mit jedem Zug.</p>
       <p><b>Gelände.</b> Jeder Einschlag reißt einen Krater. Wem der Boden wegbricht, der stürzt – und nimmt Schaden, sofern kein Fallschirm an Bord ist.</p>
       <p><b>Depot.</b> Zwischen den Runden wird eingekauft: von der 8,8-cm-Granate über Napalm und Katjuscha-Salven bis zur Zar-Bombe. Feldreparatur und Reaktivpanzerung kosten keinen Zug.</p>

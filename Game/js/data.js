@@ -52,7 +52,7 @@ const WEAPON_LIST = [
   { id: 'hail2', icon: 'hail', tier: 2, name: 'Schwerer Splitterhagel', desc: 'Zehn schwere Sprengsätze in alle Richtungen.', price: 50000, qty: 1, kind: 'hail', r: 28, dmg: 1, subs: 10, subR: 24 },
   { id: 'ring', name: 'Rundumschlag', desc: 'Wachsende Druckwelle um den eigenen Panzer. Fester Radius, kein Eigenschaden.', price: 30000, qty: 1, kind: 'ring', r: 72, dmg: 1, noAI: true },
   { id: 'airstrike', name: 'Luftschlag', desc: 'Rauchmarkierung ruft Jagdbomber.', price: 28000, qty: 1, kind: 'airstrike', r: 20, dmg: 34 },
-  { id: 'tsar', name: 'Zar-Bombe', desc: 'AN602. Geh in Deckung.', price: 45000, qty: 1, kind: 'tsar', r: 120, dmg: 220, big: true },
+  { id: 'tsar', name: 'Zar-Bombe', desc: 'AN602. Durchschlägt jede Panzerung.', price: 45000, qty: 1, kind: 'tsar', r: 120, dmg: 220, big: true },
   { id: 'dirt', name: 'Erdwall', desc: 'Schüttet Deckung auf.', price: 5000, qty: 1, kind: 'dirt', r: 30, dmg: 0 },
   { id: 'clear', name: 'Räumladung', desc: 'Sprengt Gelände weg. Kein Schaden.', price: 4000, qty: 1, kind: 'clear', r: 44, dmg: 0, noAI: true },
   { id: 'mole1', icon: 'mole', tier: 1, name: 'Kleine Wühlmaus', desc: 'Bohrköpfe fräsen kurze Gräben ins Gelände.', price: 2000, qty: 1, kind: 'mole', r: 5, dmg: 0, dig: .55, noAI: true },

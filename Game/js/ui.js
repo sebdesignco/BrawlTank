@@ -61,7 +61,7 @@ const UI = {
       if (pts.size === 2 && !TABLET) { const [p1, p2] = [...pts.values()]; mode = 'pinch'; pinch = { d: Math.hypot(p1.clientX - p2.clientX, p1.clientY - p2.clientY), z: CAM.userZ }; this.drag = null; return; }
       const r = inMap(e);
       if (r) { mode = 'map'; panMap(e, r); }
-      else if (this.human()) { mode = 'aim'; this.drag = { x: e.clientX, y: e.clientY, on: false }; }
+      else if (this.human() && e.pointerType === 'mouse') { mode = 'aim'; this.drag = { x: e.clientX, y: e.clientY, on: false }; }   // Zielen per Ziehen nur mit der Maus – auf dem Touchscreen über die Tasten
     });
     cv.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);

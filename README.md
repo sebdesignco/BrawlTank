@@ -19,9 +19,10 @@ zerstörbares Gelände, Wind, Sold und Depot zwischen den Runden. Entwickelt fü
 ## Spielinhalte
 
 - Panzer: Leopard 2, M1 Abrams, T-34/85, Tiger I, M4 Sherman, Challenger 2, T-72, Panther
-- Munition: Sprenggranate 7,5 cm, 8,8-cm-Granate, Rollmine, Springgranate, Bunkerbrecher, Katjuscha-Salve, Napalm, Streubombe, V2-Rakete, Lenkflugkörper, Hochenergielaser, Splitterhagel, Rundumschlag, Luftschlag, Zar-Bombe, Erdwall, Räumladung, Wühlmaus
-- Ausrüstung: Feldreparatur, Reaktivpanzerung, Verbundpanzerung, Abfangdrohne, Gefechtsautomatik, Fallschirm, Treibstoff
-- Spielregeln zum Einstellen: Zugfolge (reihum / Salve), Feldgrenze (offen, Prallwand, Umlauf, Beton, Zufall), Wind (Stärke, Wechsel je Zug oder je Runde), Arsenal (Depot mit Sold oder alles an Bord), Zeitraffer 1×/2×/4×
+- Munition: Sprenggranate 7,5 cm, 8,8-cm-Granate, Rollmine (3 Stufen), Springgranate, Bunkerbrecher, Katjuscha-Salve, Napalm (2 Stufen), Streubombe (2 Stufen), V2-Rakete, Lenkflugkörper, Hochenergielaser, Splitterhagel (2 Stufen), Rundumschlag, Luftschlag, Zar-Bombe, Erdwall, Räumladung, Wühlmaus (3 Stufen)
+- Ausrüstung: Feldreparatur, Reaktiv-/Verbund-/Keramikpanzerung, Abfangdrohne, Gefechtsautomatik, Fallschirm (schaltbar), Treibstoff
+- Schadensmodell: Volltreffer zerstört, sonst linearer Abfall bis zum Rand des Feuerballs; Panzerung = größte Treibladung, unter 20 zerstört; Schutzpanzerungen schlucken 90/95/99 % je Treffer
+- Spielregeln zum Einstellen: Zugfolge (reihum / Salve), Feldgrenze (offen, Prallwand, Umlauf, Beton, Zufall), Wind (Stärke, Wechsel je Zug oder je Runde), Arsenal (Depot mit Sold oder alles an Bord), Flugbahnen zeigen (an/aus), Zeitraffer 1×/2×/4×
 - Schauplätze: Steppe, Winter, Wüste, Nachtgefecht, Trümmerstadt
 - KI in drei Stufen: Rekrut, Veteran, Elite
 

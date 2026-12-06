@@ -290,6 +290,7 @@ function render() {
   for (const p of S.players) if (p.alive && p.drone) drawDrone(c, p);
   drawLiquid(c);
   drawWalls(c);
+  if (S.traces && S.traces.length) drawTraces(c);
   for (const p of S.projectiles) drawProjectile(c, p);
   drawFx(c);
   drawParticles(c);
@@ -368,6 +369,15 @@ function drawParticles(c) {
 }
 
 const FONT = '"DIN Condensed","Avenir Next Condensed","Arial Narrow",sans-serif';
+function drawTraces(c) {
+  const k = Math.min(2.6, 1 / CAM.z); c.save(); c.lineWidth = .55 * k; c.lineJoin = 'round'; c.globalAlpha = .8;
+  for (const tr of S.traces) {
+    const t = tr.pts; c.strokeStyle = tr.c; c.beginPath(); let pen = false;
+    for (let i = 0; i < t.length; i++) { if (t[i] === null) { pen = false; continue; } pen ? c.lineTo(t[i], t[i + 1]) : c.moveTo(t[i], t[i + 1]); pen = true; i++; }
+    c.stroke();
+  }
+  c.restore();
+}
 function drawOverlays(c) {
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   const k = Math.min(2.6, 1 / CAM.z);                    // Beschriftung bleibt beim Herauszoomen lesbar
@@ -377,22 +387,16 @@ function drawOverlays(c) {
     c.font = `bold ${6 * k}px ${FONT}`; c.lineJoin = 'round'; c.lineWidth = .55 * k; c.strokeStyle = 'rgba(0,0,0,.9)'; c.strokeText(p.name.toUpperCase(), p.x, y); c.fillStyle = cur ? '#fff' : 'rgba(255,255,255,.85)'; c.fillText(p.name.toUpperCase(), p.x, y);
     c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(p.x - 10.5 * k, y + 1.5 * k, 21 * k, 2.6 * k);
     c.fillStyle = p.hp > 50 ? '#6fd24f' : p.hp > 25 ? '#e8b730' : '#e24b35'; c.fillRect(p.x - 10 * k, y + 2 * k, 20 * k * p.hp / 100, 1.6 * k);
-    if (p.shield > 0) { c.fillStyle = '#ffd45c'; c.fillRect(p.x - 10 * k, y + 3.4 * k, 20 * k * Math.min(1, p.shield / 60), .5 * k); }
+    if (p.shield > 0) { c.fillStyle = '#ffd45c'; c.fillRect(p.x - 10 * k, y + 3.4 * k, 20 * k * Math.min(1, p.shield / (p.shMax || 100)), .5 * k); }
     if (cur) { const b = Math.sin(S.time * 6) * 1.5; c.fillStyle = p.color; c.strokeStyle = '#fff'; c.lineWidth = .5 * k; poly(c, [[p.x - 3.5 * k, y - 13 * k + b], [p.x + 3.5 * k, y - 13 * k + b], [p.x, y - 8 * k + b]]); c.fill(); c.stroke(); }
   }
   const p = S.cur;                                          // Zielhilfe für menschliche Spieler
   if (p && S.phase === 'aim' && !p.ai) {
     const m = muzzlePos(p), a = rad(p.angle), v = p.power * VEL_K; let x = m.x, y = m.y, vx = Math.cos(a) * v, vy = -Math.sin(a) * v;
-    const tr = p.trace;                                     // letzte eigene Flugbahn als Einschießhilfe
-    if (tr && tr.length > 3) {
-      c.save(); c.setLineDash([2.2 * k, 2.6 * k]); c.lineWidth = .7 * k; c.strokeStyle = 'rgba(255,225,150,.55)'; c.beginPath(); let pen = false;
-      for (let i = 0; i < tr.length; i++) { if (tr[i] === null) { pen = false; continue; } pen ? c.lineTo(tr[i], tr[i + 1]) : c.moveTo(tr[i], tr[i + 1]); pen = true; i++; }
-      c.stroke(); c.restore();
-    }
     const lz = WEAPONS[p.weapon].kind === 'laser', ring = WEAPONS[p.weapon].kind === 'ring';
     if (ring) {                                             // Rundumschlag: Wirkradius statt Flugbahn
       c.save(); c.setLineDash([3 * k, 3 * k]); c.lineDashOffset = -S.time * 14; c.lineWidth = 1 * k; c.strokeStyle = 'rgba(255,225,150,.9)';
-      c.beginPath(); c.arc(p.x, p.y - 5, ringR(p), 0, 7); c.stroke(); c.fillStyle = 'rgba(255,190,70,.1)'; c.fill(); c.restore();
+      c.beginPath(); c.arc(p.x, p.y - 5, WEAPONS.ring.r, 0, 7); c.stroke(); c.fillStyle = 'rgba(255,190,70,.1)'; c.fill(); c.restore();
     }
     for (let i = 0; i < 12 && !ring; i++) {
       if (lz) { x += Math.cos(a) * 9; y -= Math.sin(a) * 9; } else for (let j = 0; j < 2; j++) { vy += GRAV / 60; x += vx / 60; y += vy / 60; }
@@ -443,7 +447,7 @@ function drawMinimap(c) {
 
 /* ---------- Symbole für Munition ---------- */
 function drawIcon(cnv, id) {
-  const c = cnv.getContext('2d'), s = cnv.width / 24; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, 24, 24);
+  const c = cnv.getContext('2d'), s = cnv.width / 24, wd = WEAPONS[id] || {}; id = wd.icon || id; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, 24, 24);
   c.lineCap = 'round'; c.lineJoin = 'round';
   const shell = (col, tip, k = 1) => { c.save(); c.translate(12, 12); c.rotate(-.7); c.scale(k, k); c.fillStyle = col; rrect(c, -8, -3, 11, 6, 1); c.fill(); c.fillStyle = tip; c.beginPath(); c.moveTo(3, -3); c.quadraticCurveTo(9, -2.6, 10, 0); c.quadraticCurveTo(9, 2.6, 3, 3); c.fill(); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(-8, -3, 2, 6); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(-6, -2.4, 12, 1); c.restore(); };
   const rocket = (col, k = 1) => { c.save(); c.translate(12, 12); c.rotate(-.7); c.scale(k, k); c.fillStyle = '#e9812d'; poly(c, [[-8, -1.6], [-12, 0], [-8, 1.6]]); c.fill(); c.fillStyle = col; rrect(c, -8, -2.3, 13, 4.6, 2); c.fill(); c.fillStyle = '#22241f'; poly(c, [[3, -2.3], [9, 0], [3, 2.3]]); c.fill(); poly(c, [[-8, -2.3], [-10.5, -5.5], [-5, -2.3]]); c.fill(); poly(c, [[-8, 2.3], [-10.5, 5.5], [-5, 2.3]]); c.fill(); c.restore(); };
@@ -474,4 +478,5 @@ function drawIcon(cnv, id) {
     case 'chute': c.fillStyle = '#e8e2cf'; c.beginPath(); c.moveTo(2, 11); c.bezierCurveTo(3, -1, 21, -1, 22, 11); c.closePath(); c.fill(); c.fillStyle = '#c8372d'; c.beginPath(); c.moveTo(9, 11); c.bezierCurveTo(9, 2, 15, 2, 15, 11); c.closePath(); c.fill(); c.strokeStyle = '#c8ccd0'; c.lineWidth = .6; for (const x of [2, 9, 15, 22]) { c.beginPath(); c.moveTo(x, 11); c.lineTo(12, 20); c.stroke(); } c.fillStyle = '#59624a'; c.fillRect(10, 19, 4, 3); break;
     case 'fuel': c.fillStyle = '#59624a'; rrect(c, 5, 5, 14, 17, 1.5); c.fill(); c.fillRect(7, 2, 5, 4); c.strokeStyle = '#2f3527'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(8, 9); c.lineTo(16, 18); c.moveTo(16, 9); c.lineTo(8, 18); c.stroke(); c.fillStyle = '#c9a54a'; c.fillRect(13, 2.6, 4, 2); break;
   }
+  if (wd.tier) { c.setTransform(s, 0, 0, s, 0, 0); for (let i = 0; i < wd.tier; i++) { c.fillStyle = '#14160f'; c.fillRect(.5 + i * 4.2, 20.2, 3.8, 3.8); c.fillStyle = '#f2c14e'; c.fillRect(1.1 + i * 4.2, 20.8, 2.6, 2.6); } }
 }

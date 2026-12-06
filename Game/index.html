@@ -14,7 +14,7 @@
 <script>
 /* Versionsstand dieser Seite. Beim Start wird version.txt ohne Zwischenspeicher geholt: steht dort etwas Neueres,
    lädt die Seite unter neuer Adresse frisch; Stil und Skripte hängen den Stand an, damit kein alter Stand aus dem Cache kommt. */
-window.BUILD = '2.3 · 06.12.2026';
+window.BUILD = '2.4 · 06.12.2026';
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () { });
 document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURIComponent(BUILD) + '">');
 </script>

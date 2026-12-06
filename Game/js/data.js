@@ -81,6 +81,12 @@ const THEMES = [
     soil: ['#3a3a33', '#28281f', '#141410'], top: '#444638', grass: '#2a3a26', grassHi: '#4d6a44', props: ['pine', 'hedgehog', 'wire', 'pole', 'hedgehog'], rough: 1, night: true, skyline: true },
   { id: 'city', name: 'Trümmerstadt', soilTex: 'rubble', horizon: 470, sky: ['#3b3d4f', '#a2705a', '#f0b56a'], sun: { x: .4, y: 150, r: 22, c: '#ffd9a0' }, far: ['#6b5049', '#3f3033'], cloud: '#d9a98a',
     soil: ['#5e554c', '#403a34', '#221f1c'], top: '#6f665b', grass: '#4a4640', grassHi: '#8a8273', props: ['ruin', 'ruin', 'hedgehog', 'wire', 'pole'], rough: 1.1, skyline: true },
+  { id: 'alps', name: 'Hochgebirge', soilTex: 'rock', horizon: 470, sky: ['#5d8fc4', '#a9c4dc', '#dfe8ee'], sun: { x: .25, y: 55, r: 14, c: '#ffffff' }, far: ['#8a9aa8', '#5f6f7c'], cloud: '#f2f5f7',
+    soil: ['#7d7a72', '#55524c', '#2c2a27'], top: '#8b8778', grass: '#6f7a52', grassHi: '#e8ecee', props: ['fir', 'fir', 'boulder', 'bunker', 'teeth'], rough: 1.25 },
+  { id: 'jungle', name: 'Dschungel', soilTex: 'mud', horizon: 470, sky: ['#b9b56a', '#d8d39a', '#e9e3b4'], sun: { x: .6, y: 70, r: 16, c: '#fff6c8' }, far: ['#6f8a5a', '#4a6340'], cloud: '#eee9c4',
+    soil: ['#7a3f2c', '#57291d', '#2c1510'], top: '#5c4a2c', grass: '#3f6a2a', grassHi: '#7fae46', props: ['jungletree', 'banana', 'banana', 'tower', 'sandbag'], rough: 1 },
+  { id: 'coast', name: 'Küste', soilTex: 'sand', horizon: 470, sky: ['#4a5058', '#7d848a', '#b4b8b6'], sun: { x: .3, y: 90, r: 14, c: '#e8ecec' }, far: ['#7a7f80', '#5a5f60'], cloud: '#aeb3b5',
+    soil: ['#b59a6c', '#8a7350', '#4f412c'], top: '#b8a47c', grass: '#a89a72', grassHi: '#d8ccA4', props: ['bunker', 'teeth', 'teeth', 'sandbag', 'hedgehog', 'wire'], rough: .6 },
 ];
 
 const AI_NAMES = ['Eisenfaust', 'Wüstenfuchs', 'Stahlwolf', 'Donnerkeil', 'Bulldogge', 'Nordwind', 'Feldmarschall', 'Hammer'];

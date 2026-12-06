@@ -9,7 +9,7 @@ const UI = {
 
   defaults() {
     return { rounds: 5, wind: 1, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 0, money: 50000, theme: 'random', count: 2,
-      players: COLORS.map((c, i) => ({ name: i === 0 ? 'Spieler 1' : AI_NAMES[i - 1], ai: i === 0 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id })) };
+      players: COLORS.map((c, i) => ({ name: i === 0 ? 'Spieler 1' : AI_NAMES[i - 1], ai: i === 0 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id, por: (i + 7) % 8 })) };
   },
 
   init() {
@@ -146,6 +146,8 @@ const UI = {
     c.players.slice(0, c.count).forEach((p, i) => {
       const row = document.createElement('div'); row.className = 'prow';
       const chip = document.createElement('i'); chip.style.background = p.color;
+      if (p.por === undefined) p.por = (i + 7) % 8;
+      const po = document.createElement('img'); po.className = 'por'; po.src = `assets/por_${p.por}.jpg`; po.alt = ''; po.onclick = () => { SFX.click(); p.por = (p.por + 1) % 8; this.renderSetup(); };
       const cn = document.createElement('canvas'); cn.width = 198; cn.height = 102; drawTankPreview(cn, TANKS.find(t => t.id === p.model), p.color);
       const inp = document.createElement('input'); inp.value = p.name; inp.maxLength = 12; inp.autocapitalize = 'words'; inp.autocomplete = 'off'; inp.spellcheck = false;
       inp.oninput = () => p.name = inp.value;
@@ -153,7 +155,7 @@ const UI = {
       tk.onclick = () => { SFX.click(); p.model = TANKS[(TANKS.indexOf(model) + 1) % TANKS.length].id; this.renderSetup(); };
       const ty = document.createElement('button'); ty.className = 'btn ty'; ty.textContent = AI_LEVELS[p.ai].toUpperCase();
       ty.onclick = () => { SFX.click(); p.ai = (p.ai + 1) % 4; this.renderSetup(); };
-      row.append(chip, cn, inp, tk, ty); list.appendChild(row);
+      po.style.borderColor = p.color; row.append(po, cn, inp, tk, ty); list.appendChild(row);
     });
   },
   startMatch() {
@@ -162,7 +164,7 @@ const UI = {
     S.themeSeed = (Math.random() * 5) | 0;
     CAM.userZ = 1.3; this.lastCur = null;
     newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, windFix: c.windFix | 0, unlimited: c.unlimited | 0, trace: c.trace | 0, money: c.money, theme: c.theme,
-      players: c.players.slice(0, c.count).map((p, i) => ({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), ai: p.ai, color: p.color, model: p.model })) }, true);
+      players: c.players.slice(0, c.count).map((p, i) => ({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), ai: p.ai, color: p.color, model: p.model, por: p.por })) }, true);
     if (c.unlimited) { stockAll(); this.shopQueue = []; this.nextShop(); return; }
     S.players.filter(p => p.ai).forEach(aiShop);             // Einkauf schon vor der ersten Runde
     this.shopQueue = S.players.filter(p => !p.ai); this.nextShop();
@@ -204,6 +206,8 @@ const UI = {
     const p = S.cur || this.lastCur; if (!p) return; this.lastCur = p;
     this.set('whoName', p.name.toUpperCase()); this.set('whoTank', p.model.name.toUpperCase());
     if (this.last.chip !== p.color) { this.last.chip = p.color; $('whoChip').style.background = p.color; }
+    if (this.last.por !== p.por) { this.last.por = p.por; $('whoPor').src = `assets/por_${p.por}.jpg`; }
+    $('whoPor').style.borderColor = p.color;
     const hp = Math.max(0, Math.round(p.hp)); this.set('hpTxt', (p.shield > 0 && !TABLET ? 'PZ ' : 'PANZERUNG ') + hp + (p.shield > 0 ? ` +${Math.round(p.shield)}` : ''));
     if (this.last.hp !== hp) { this.last.hp = hp; const s = $('hpBar').firstChild; s.style.width = hp + '%'; s.style.background = hp > 50 ? '' : hp > 25 ? '#e8b730' : '#e24b35'; }
     this.set('money', fmt(p.money) + ' SOLD');
@@ -269,7 +273,7 @@ const UI = {
   table(final) {
     const ps = S.players.slice().sort((a, b) => b.score - a.score);
     $('rTable').innerHTML = `<tr><th>KOMMANDANT</th><th>${final ? 'SIEGE' : 'SCHADEN'}</th><th>ABSCHÜSSE</th><th>SOLD GESAMT</th></tr>` +
-      ps.map((p, i) => `<tr class="${(final ? i === 0 : p === S.roundWinner) ? 'win' : ''}"><td><i style="background:${p.color}"></i>${p.name.toUpperCase()}</td><td>${final ? p.wins : p.roundDmg}</td><td>${final ? p.kills : p.roundKills}</td><td>${fmt(p.score)}</td></tr>`).join('');
+      ps.map((p, i) => `<tr class="${(final ? i === 0 : p === S.roundWinner) ? 'win' : ''}"><td><i style="background:${p.color}"></i><img class="por" src="assets/por_${p.por}.jpg" alt="">${p.name.toUpperCase()}</td><td>${final ? p.wins : p.roundDmg}</td><td>${final ? p.kills : p.roundKills}</td><td>${fmt(p.score)}</td></tr>`).join('');
     return ps;
   },
   showRoundEnd() {
@@ -278,10 +282,11 @@ const UI = {
       const ps = this.table(true);
       $('rTitle').textContent = 'GEFECHT BEENDET'; $('rSub').textContent = `SIEGER: ${ps[0].name.toUpperCase()} · ${fmt(ps[0].score)} SOLD`;
       $('rNext').textContent = 'NEUES GEFECHT';
+      $('rArt').innerHTML = `<img class="por" src="assets/por_${ps[0].por}.jpg" alt="">`; $('result').classList.add('final');
     } else {
       this.table(false);
       $('rTitle').textContent = `RUNDE ${S.round} VON ${S.rounds}`; $('rSub').textContent = w ? `${w.name.toUpperCase()} HÄLT DAS FELD` : 'KEIN ÜBERLEBENDER';
-      $('rNext').textContent = 'INS DEPOT';
+      $('rNext').textContent = 'INS DEPOT'; $('rArt').innerHTML = ''; $('result').classList.remove('final');
     }
     this.show('result');
   },

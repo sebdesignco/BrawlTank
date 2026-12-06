@@ -228,3 +228,27 @@ body.tablet #bottom .btn.sq { width: 54px; height: 54px; }
 #who > .col:first-of-type { min-width: 0; overflow: hidden; flex: 0 1 auto; } #whoName { overflow: hidden; text-overflow: ellipsis; }
 body:not(.tablet) #btnWeapon small { display: none; }
 body:not(.tablet) #wName { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 13px; line-height: 1.05; }
+
+/* Porträts, Titel- und Siegbild */
+.por { width: 30px; height: 30px; border-radius: 3px; border: 1px solid #000; object-fit: cover; flex: none; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+#whoPor { width: 34px; height: 34px; }
+#rTable td .por { width: 22px; height: 22px; vertical-align: -6px; margin-right: 7px; }
+#rArt { display: none; }
+#result.final #rArt { display: block; height: 96px; background: #000 url(../assets/victory.jpg) center 35% / cover; position: relative; border-bottom: 1px solid #000; }
+#result.final #rArt .por { position: absolute; left: 12px; bottom: 8px; width: 64px; height: 64px; border-color: var(--amber); box-shadow: 0 2px 8px rgba(0,0,0,.7); }
+#result.final #rSub { padding-top: 8px; }
+#loading { background: #0c0d0a url(../assets/title.jpg) center / cover; }
+#loading::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(8,9,6,.25), rgba(8,9,6,.75)); }
+#loading > * { position: relative; }
+body.tablet .por { width: 42px; height: 42px; } body.tablet #whoPor { width: 46px; height: 46px; }
+body.tablet #result.final #rArt { height: 170px; } body.tablet #result.final #rArt .por { width: 96px; height: 96px; }
+@media (max-width: 760px) { .prow .por { width: 26px; height: 26px; } }
+#whoChip { display: none; } #whoPor, .prow .por { border-width: 2px; border-style: solid; }
+.prow .por { width: 32px; height: 32px; } .prow canvas { width: 50px; height: 26px; } .prow .tk { width: 88px; } .prow .ty { width: 88px; }
+body.tablet .prow .por { width: 46px; height: 46px; } body.tablet .prow canvas { width: 96px; height: 50px; } body.tablet .prow .tk { width: 140px; } body.tablet .prow .ty { width: 132px; }
+#result.final #rArt { flex: none; height: 74px; } #result.final #rArt .por { width: 54px; height: 54px; left: 10px; bottom: 9px; }
+#whoPor { width: 30px; height: 30px; } #who { gap: 7px; } #who > .col:first-of-type { flex: 1 1 auto; } #who > .col:last-of-type { flex: 0 1 92px; min-width: 60px; }
+.prow canvas { width: 44px; height: 23px; } .prow .tk { width: 84px; } .prow .ty { width: 86px; } .prow input { font-size: 15px; }
+body.tablet #result.final #rArt { height: 170px; } body.tablet #result.final #rArt .por { width: 96px; height: 96px; }
+body.tablet #whoPor { width: 46px; height: 46px; } body.tablet .prow canvas { width: 96px; height: 50px; } body.tablet .prow .tk { width: 140px; } body.tablet .prow .ty { width: 132px; } body.tablet .prow input { font-size: 21px; }
+@media (max-height: 420px) { #result.final #rArt { height: 50px; } #result.final #rArt .por { width: 38px; height: 38px; bottom: 5px; } #result.final #rSub { padding-top: 5px; font-size: 15px; } }

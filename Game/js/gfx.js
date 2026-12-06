@@ -16,12 +16,16 @@ function poly(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let 
 function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
 /* ---------- Assets ---------- */
-const ITEM_ART = ['repair', 'shield', 'shield2', 'shield3', 'drone', 'auto', 'chute', 'fuel'];
+const ITEM_ART = ['repair', 'shield', 'shield2', 'shield3', 'drone', 'auto', 'chute', 'fuel', 'he75', 'he88', 'roller', 'bounce', 'bunker', 'katjuscha', 'napalm', 'cluster', 'v2', 'guided', 'laser', 'hail', 'ring', 'airstrike', 'tsar', 'dirt', 'clear', 'mole'];
+const ok = k => IMG[k] && IMG[k].naturalWidth ? IMG[k] : null;
 function loadAssets(onProgress) {
   const files = { plane: 'plane.png', keyart: 'keyart.jpg', fx_boom: 'fx_boom.webp', fx_nuke: 'fx_nuke.webp' };
   for (const t of TANKS) { files['tank_' + t.id] = `tank_${t.id}.png`; files['gun_' + t.id] = `tank_${t.id}_gun.png`; }
   for (const n of Object.keys(SPRITE_META.props)) files['prop_' + n] = `prop_${n}.png`;
   for (const n of ITEM_ART) files['item_' + n] = `item_${n}.png`;
+  for (const t of TANKS) files['wreck_' + t.id] = `wreck_${t.id}.png`;
+  for (const n of ['shell', 'rocket', 'missile', 'v2', 'bomb', 'tsar']) files['proj_' + n] = `proj_${n}.png`;
+  for (let i = 1; i <= 3; i++) files['armor_' + i] = `armor_${i}.png`;
   for (const th of THEMES) { files['bg_' + th.id] = `bg_${th.id}.jpg`; files['soil_' + th.soilTex] = `soil_${th.soilTex}.jpg`; }
   const keys = Object.keys(files); let done = 0;
   return Promise.all(keys.map(k => new Promise(res => {
@@ -57,8 +61,12 @@ function drawTank(c, p) {
   const m = p.model, dead = !p.alive, f = p.angle > 90 ? -1 : 1, pl = pivotLocal(m), { s, u } = tankMeta(m);
   c.save(); c.translate(p.x + (p.dying ? rnd(-.6, .6) : 0), p.y); c.rotate(p.tilt);
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0, .4, m.L * .56, 1.6, 0, 0, 7); c.fill();
+  const wr = dead && ok('wreck_' + m.id);
+  if (wr) { c.scale(f, 1); const wh = s.w * u * wr.naturalHeight / wr.naturalWidth; c.drawImage(wr, -s.w * u / 2, -wh + SINK, s.w * u, wh); c.restore(); return; }
   c.save(); c.translate(f * pl.x, pl.y); c.rotate(-(dead ? rad(f > 0 ? -9 : 189) : rad(p.angle)) - p.tilt); drawGun(c, m, p.color, p.recoil, dead, f < 0); c.restore();
   c.scale(f, 1); c.drawImage(tinted('tank_' + m.id, p.color, dead), -s.w * u / 2, -s.h * u + SINK, s.w * u, s.h * u);
+  const ar = !dead && p.shield > 0 && ok('armor_' + (p.shFrac >= .99 ? 3 : p.shFrac >= .95 ? 2 : 1));
+  if (ar) { const aw = m.L * .7, ah = aw * ar.naturalHeight / ar.naturalWidth; c.drawImage(ar, -aw / 2, -s.h * u * .36 - ah / 2 + SINK, aw, ah); }
   if (!dead) {                                           // Wimpel in Spielerfarbe
     const ax = -m.L * .36, ay = -s.h * u + SINK + 1;
     c.strokeStyle = '#161614'; c.lineWidth = .22; c.beginPath(); c.moveTo(ax, ay + 4); c.lineTo(ax - .6, ay - 7); c.stroke();
@@ -69,10 +77,12 @@ function drawTank(c, p) {
   if (dead) return;
   if (p.shield > 0) {
     const a = .4 + .18 * Math.sin(S.time * 5);
-    c.strokeStyle = `rgba(255,212,92,${a})`; c.lineWidth = .9; c.setLineDash([2.4, 1.4]);
+    c.strokeStyle = `rgba(255,212,92,${a * .7})`; c.lineWidth = .6; c.setLineDash([2.4, 1.4]);
     c.beginPath(); c.ellipse(p.x, p.y - 6, 21, 15, 0, Math.PI, 0); c.stroke(); c.setLineDash([]);
   }
-  if (p.chuting && p.falling) {
+  const ch = p.chuting && p.falling && ok('item_chute');
+  if (ch) c.drawImage(ch, p.x - 17, p.y - 45, 34, 34);
+  else if (p.chuting && p.falling) {
     c.strokeStyle = 'rgba(30,30,30,.7)'; c.lineWidth = .2;
     for (const dx of [-13, -5, 5, 13]) { c.beginPath(); c.moveTo(p.x + dx * .3, p.y - 12); c.lineTo(p.x + dx, p.y - 34); c.stroke(); }
     c.fillStyle = '#e8e2cf'; c.beginPath(); c.moveTo(p.x - 14, p.y - 34); c.bezierCurveTo(p.x - 12, p.y - 50, p.x + 12, p.y - 50, p.x + 14, p.y - 34); c.closePath(); c.fill();
@@ -175,7 +185,7 @@ function drawProp(c, pr) {
   c.save(); c.translate(pr.x, pr.y + pr.sink * pr.s); if (pr.flip) c.scale(-1, 1);
   c.drawImage(im, -wU / 2, -hU, wU, hU); c.restore();
 }
-const PROP_SIZE = { pine: [34, 2], bare: [26, 2], palm: [30, 1.5], pole: [30, 2], hedgehog: [9, 1.2], wire: [9, 1], ruin: [20, 1.5], rock: [9, 2] };
+const PROP_SIZE = { fir: [36, 2], jungletree: [34, 2], banana: [20, 1.5], tower: [30, 1.5], bunker: [13, 2], teeth: [8, 1.5], sandbag: [6, 1.2], boulder: [10, 2], pine: [34, 2], bare: [26, 2], palm: [30, 1.5], pole: [30, 2], hedgehog: [9, 1.2], wire: [9, 1], ruin: [20, 1.5], rock: [9, 2] };
 
 /* ---------- Geschosse ---------- */
 function drawLiquid(c) {
@@ -207,6 +217,8 @@ const visK = () => clamp(1.15 / CAM.z, 1, 3.4);                // Geschosse blei
 function drawDrone(c, t) {
   const d = t.drone, k = visK(), on = (S.time * 4 + t.id) % 1 < .5;
   c.save(); c.translate(d.x, d.y); c.scale(k * 1.5, k * 1.5);
+  const di = ok('item_drone');
+  if (di) { c.drawImage(di, -5.5, -5.5, 11, 11); if (d.hunt || on) { c.fillStyle = '#ff5038'; c.beginPath(); c.arc(.2, 1.9, .7, 0, 7); c.fill(); } c.restore(); return; }
   c.strokeStyle = '#1b1d1e'; c.lineWidth = .7; c.lineCap = 'round'; c.beginPath(); c.moveTo(-5, -.6); c.lineTo(5, -.6); c.stroke();
   c.fillStyle = '#3a4045'; rrect(c, -2.6, -1.4, 5.2, 2.8, 1.2); c.fill();
   c.fillStyle = d.hunt || on ? '#ff5038' : t.color; c.beginPath(); c.arc(0, .9, .8, 0, 7); c.fill();
@@ -230,7 +242,10 @@ function drawProjectile(c, p) {
     c.globalCompositeOperation = 'source-over';
   }
   c.save(); c.translate(p.x, p.y); c.scale(vk, vk);
-  if (p.roll) {
+  const ri = p.roll && ok('item_roller'), pk = p.bomb ? 'bomb' : w.kind === 'tsar' ? 'tsar' : w.id === 'v2' ? 'v2' : w.id === 'guided' ? 'missile' : w.rocket ? 'rocket' : 'shell', pi = !p.roll && p.dig === undefined && ok('proj_' + pk);
+  if (ri) { c.rotate(p.spin || 0); c.drawImage(ri, -3.4, -3.4, 6.8, 6.8); }
+  else if (pi) { c.rotate(a); const L = (pk === 'shell' ? 6.5 : pk === 'tsar' ? 15 : pk === 'v2' ? 15 : 10.5) * (p.bomblet ? .7 : 1), H = L * pi.naturalHeight / pi.naturalWidth; c.drawImage(pi, -L / 2, -H / 2, L, H); }
+  else if (p.roll) {
     c.rotate(p.spin || 0); c.fillStyle = '#23241f'; c.beginPath(); c.arc(0, 0, 2.2, 0, 7); c.fill();
     c.strokeStyle = '#111'; c.lineWidth = .5; for (let i = 0; i < 6; i++) { const q = i * 1.047; c.beginPath(); c.moveTo(Math.cos(q) * 2, Math.sin(q) * 2); c.lineTo(Math.cos(q) * 3.2, Math.sin(q) * 3.2); c.stroke(); }
     c.fillStyle = '#d33'; c.beginPath(); c.arc(0, 0, .6, 0, 7); c.fill();
@@ -449,8 +464,9 @@ function drawMinimap(c) {
 
 /* ---------- Symbole für Munition ---------- */
 function drawIcon(cnv, id) {
-  const c = cnv.getContext('2d'), s = cnv.width / 24, wd = WEAPONS[id] || {}, art = IMG['item_' + id]; id = wd.icon || id; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, 24, 24);
-  if (art && art.naturalWidth) { c.imageSmoothingQuality = 'high'; c.drawImage(art, 1, 1, 22, 22); return; }
+  const c = cnv.getContext('2d'), s = cnv.width / 24, wd = WEAPONS[id] || {}, art = ok('item_' + id) || ok('item_' + (wd.icon || id)); id = wd.icon || id; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, 24, 24);
+  if (art) { c.imageSmoothingQuality = 'high'; c.drawImage(art, 1, 1, 22, 22); }
+  else {
   c.lineCap = 'round'; c.lineJoin = 'round';
   const shell = (col, tip, k = 1) => { c.save(); c.translate(12, 12); c.rotate(-.7); c.scale(k, k); c.fillStyle = col; rrect(c, -8, -3, 11, 6, 1); c.fill(); c.fillStyle = tip; c.beginPath(); c.moveTo(3, -3); c.quadraticCurveTo(9, -2.6, 10, 0); c.quadraticCurveTo(9, 2.6, 3, 3); c.fill(); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(-8, -3, 2, 6); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(-6, -2.4, 12, 1); c.restore(); };
   const rocket = (col, k = 1) => { c.save(); c.translate(12, 12); c.rotate(-.7); c.scale(k, k); c.fillStyle = '#e9812d'; poly(c, [[-8, -1.6], [-12, 0], [-8, 1.6]]); c.fill(); c.fillStyle = col; rrect(c, -8, -2.3, 13, 4.6, 2); c.fill(); c.fillStyle = '#22241f'; poly(c, [[3, -2.3], [9, 0], [3, 2.3]]); c.fill(); poly(c, [[-8, -2.3], [-10.5, -5.5], [-5, -2.3]]); c.fill(); poly(c, [[-8, 2.3], [-10.5, 5.5], [-5, 2.3]]); c.fill(); c.restore(); };
@@ -480,6 +496,7 @@ function drawIcon(cnv, id) {
     case 'shield': c.fillStyle = '#7b8087'; c.beginPath(); c.moveTo(12, 2); c.lineTo(20, 5); c.lineTo(19, 14); c.quadraticCurveTo(16, 20, 12, 22); c.quadraticCurveTo(8, 20, 5, 14); c.lineTo(4, 5); c.closePath(); c.fill(); c.strokeStyle = '#ffd45c'; c.lineWidth = 1.2; c.strokeRect(8, 7, 3.5, 3); c.strokeRect(12.5, 7, 3.5, 3); c.strokeRect(10, 11.5, 4, 3); break;
     case 'chute': c.fillStyle = '#e8e2cf'; c.beginPath(); c.moveTo(2, 11); c.bezierCurveTo(3, -1, 21, -1, 22, 11); c.closePath(); c.fill(); c.fillStyle = '#c8372d'; c.beginPath(); c.moveTo(9, 11); c.bezierCurveTo(9, 2, 15, 2, 15, 11); c.closePath(); c.fill(); c.strokeStyle = '#c8ccd0'; c.lineWidth = .6; for (const x of [2, 9, 15, 22]) { c.beginPath(); c.moveTo(x, 11); c.lineTo(12, 20); c.stroke(); } c.fillStyle = '#59624a'; c.fillRect(10, 19, 4, 3); break;
     case 'fuel': c.fillStyle = '#59624a'; rrect(c, 5, 5, 14, 17, 1.5); c.fill(); c.fillRect(7, 2, 5, 4); c.strokeStyle = '#2f3527'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(8, 9); c.lineTo(16, 18); c.moveTo(16, 9); c.lineTo(8, 18); c.stroke(); c.fillStyle = '#c9a54a'; c.fillRect(13, 2.6, 4, 2); break;
+  }
   }
   if (wd.tier) { c.setTransform(s, 0, 0, s, 0, 0); for (let i = 0; i < wd.tier; i++) { c.fillStyle = '#14160f'; c.fillRect(.5 + i * 4.2, 20.2, 3.8, 3.8); c.fillStyle = '#f2c14e'; c.fillRect(1.1 + i * 4.2, 20.8, 2.6, 2.6); } }
 }

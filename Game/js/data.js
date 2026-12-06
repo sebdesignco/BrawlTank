@@ -36,6 +36,7 @@ const WEAPON_LIST = [
   { id: 'he75', name: 'Sprenggranate 7,5 cm', desc: 'Standardmunition. Unbegrenzt.', price: 0, qty: Infinity, kind: 'he', r: 20, dmg: 32 },
   { id: 'he88', name: '8,8-cm-Granate', desc: 'Mehr Wucht, größerer Krater.', price: 600, qty: 5, kind: 'he', r: 30, dmg: 50 },
   { id: 'roller', name: 'Rollmine', desc: 'Rollt hangabwärts ins Ziel.', price: 1000, qty: 3, kind: 'roller', r: 26, dmg: 48 },
+  { id: 'bounce', name: 'Springgranate', desc: 'Springt nach dem Einschlag weiter – drei Detonationen.', price: 1300, qty: 2, kind: 'bounce', r: 18, dmg: 28 },
   { id: 'bunker', name: 'Bunkerbrecher', desc: 'Bohrt sich ein, zündet in der Tiefe.', price: 1400, qty: 3, kind: 'bunker', r: 27, dmg: 60 },
   { id: 'katjuscha', name: 'Katjuscha-Salve', desc: 'Fünf Raketen in schneller Folge.', price: 1500, qty: 2, kind: 'he', r: 16, dmg: 22, salvo: 5, rocket: true },
   { id: 'napalm', name: 'Napalm', desc: 'Brennt und fließt in jede Senke.', price: 1600, qty: 2, kind: 'napalm', r: 10, dmg: 0 },
@@ -69,4 +70,6 @@ const THEMES = [
 ];
 
 const AI_NAMES = ['Eisenfaust', 'Wüstenfuchs', 'Stahlwolf', 'Donnerkeil', 'Bulldogge', 'Nordwind', 'Feldmarschall', 'Hammer'];
+const TAUNT_FIRE = ['Feuer frei!', 'Post für dich!', 'Kopf einziehen!', 'Gruß aus der Heimat!', 'Das wird teuer!', 'Nimm das!', 'Jetzt wird’s laut!', 'Zielwasser getrunken!'];
+const TAUNT_DIE = ['Nicht mein Tag …', 'Autsch.', 'Das gibt Revanche!', 'Wer hat das erlaubt?', 'Sagt meiner Werkstatt Bescheid …', 'Ich war’s nicht!', 'Rückzug!'];
 const AI_LEVELS = ['Mensch', 'KI · Rekrut', 'KI · Veteran', 'KI · Elite'];

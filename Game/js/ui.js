@@ -8,7 +8,7 @@ const UI = {
   cfg: null,
 
   defaults() {
-    return { rounds: 5, wind: 1, walls: 0, money: 3000, theme: 'random', count: 2,
+    return { rounds: 5, wind: 1, walls: 0, sync: 0, money: 3000, theme: 'random', count: 2,
       players: COLORS.map((c, i) => ({ name: i === 0 ? 'Spieler 1' : AI_NAMES[i - 1], ai: i === 0 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id })) };
   },
 
@@ -133,6 +133,7 @@ const UI = {
     this.seg('oCount', [2, 3, 4, 5, 6], c.count, v => v, v => c.count = v);
     this.seg('oRounds', [3, 5, 10], c.rounds, v => v, v => c.rounds = v);
     this.seg('oWind', [0, 1, 2], c.wind, v => ['AUS', 'BRISE', 'STURM'][v], v => c.wind = v);
+    this.seg('oSync', [0, 1], c.sync | 0, v => ['REIHUM', 'SALVE'][v], v => c.sync = v);
     this.seg('oWalls', [0, 1, 2], c.walls | 0, v => ['OFFEN', 'PRALLWAND', 'UMLAUF'][v], v => c.walls = v);
     this.seg('oMoney', [1500, 3000, 8000], c.money, v => fmt(v), v => c.money = v);
     const th = THEMES.find(t => t.id === c.theme); $('oTheme').textContent = th ? th.name.toUpperCase() : 'WECHSELND';
@@ -155,7 +156,7 @@ const UI = {
     try { localStorage.setItem('brawltank.cfg', JSON.stringify(c)); } catch (e) { }
     S.themeSeed = (Math.random() * 5) | 0;
     this.show(null); $('hud').classList.remove('hidden'); CAM.userZ = 1.3;
-    newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, money: c.money, theme: c.theme,
+    newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, money: c.money, theme: c.theme,
       players: c.players.slice(0, c.count).map((p, i) => ({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), ai: p.ai, color: p.color, model: p.model })) });
   },
 
@@ -165,7 +166,7 @@ const UI = {
   onTurn(p) {
     if (S.demo) return;
     this.held = {}; this.drag = null; $('armory').classList.add('hidden');
-    this.banner(p.name.toUpperCase() + (p.ai ? ' ZIELT …' : ' – FEUER FREI')); SFX.turn();
+    this.banner(p.name.toUpperCase() + (p.ai ? ' ZIELT …' : S.cfg.sync ? ' – ZIEL FESTLEGEN' : ' – FEUER FREI')); SFX.turn();
     if (!p.ai) haptic('light');
     drawIcon($('wIcon'), p.weapon);
   },
@@ -204,6 +205,7 @@ const UI = {
     const el = p.angle > 90 ? 180 - p.angle : p.angle;
     this.set('angTxt', (p.angle > 90 ? '◀ ' : '') + Math.round(el) + '°' + (p.angle <= 90 ? ' ▶' : ''));
     this.set('pwTxt', String(Math.round(p.power)));
+    this.set('pwLbl', maxPower(p) < 100 ? 'LADUNG · MAX ' + maxPower(p) : 'LADUNG');
     if (this.last.pw !== Math.round(p.power)) { this.last.pw = Math.round(p.power); $('pwBar').firstChild.style.width = p.power + '%'; }
     this.set('fuelTxt', String(Math.floor(p.inv.fuel || 0)));
     const wd = WEAPONS[p.weapon]; this.set('wName', wd.name.toUpperCase()); this.set('wAmmo', wd.qty === Infinity ? '∞' : '×' + ammo(p, wd.id));

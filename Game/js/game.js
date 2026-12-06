@@ -100,13 +100,17 @@ function startRound() {
   UI.onRoundStart();
 }
 
-function nextTurn() {
+const maxPower = p => Math.round(40 + .6 * clamp(p.hp, 0, 100));   // angeschlagene Panzer schaffen nur noch kleinere Ladungen
+function nextTurn(inVolley) {
   const wm = [0, 5, 10][S.cfg.wind];
-  S.wind = Math.round(clamp(S.wind + rnd(-wm * .35, wm * .35), -wm, wm));
+  if (inVolley !== true) { S.wind = Math.round(clamp(S.wind + rnd(-wm * .35, wm * .35), -wm, wm)); S.players.forEach(q => q.lock = null); }
   let p, guard = 0;
-  do { S.turnPos = (S.turnPos + 1) % S.order.length; p = S.players[S.order[S.turnPos]]; } while (!p.alive && ++guard < 20);
+  if (S.cfg.sync) p = S.order.map(i => S.players[i]).find(q => q.alive && !q.lock);
+  else do { S.turnPos = (S.turnPos + 1) % S.order.length; p = S.players[S.order[S.turnPos]]; } while (!p.alive && ++guard < 20);
+  if (!p) return;
   S.cur = p; S.phase = 'aim'; S.settleT = 0;
   if (!ammo(p, p.weapon)) p.weapon = 'he75';
+  p.power = Math.min(p.power, maxPower(p));
   if (p.ai) aiPlan(p);
   CAM.focusX = clamp(p.x + (p.angle > 90 ? -1 : 1) * 50, 0, S.W);
   UI.onTurn(p);
@@ -131,11 +135,23 @@ function fire(p) {
   if (S.phase !== 'aim' || p !== S.cur) return;
   const w = WEAPONS[p.weapon];
   if (w.qty !== Infinity) p.inv[w.id]--;
-  S.phase = 'firing'; S.settleT = 0; p.trace = [];
-  if (w.kind === 'laser') { fireLaser(p, w); UI.onFire(p); return; }
+  p.power = Math.min(p.power, maxPower(p)); p.trace = []; UI.onFire(p);
+  if (S.cfg.sync) {                                         // Salve: erst legen alle fest, dann feuern alle zugleich
+    p.lock = w;
+    if (S.players.some(q => q.alive && !q.lock)) { nextTurn(true); return; }
+    S.phase = 'firing'; S.settleT = 0;
+    S.order.map(i => S.players[i]).filter(q => q.lock).forEach((q, i) => S.timers.push({ t: i * .3, fn: () => shoot(q, q.lock) }));
+    return;
+  }
+  S.phase = 'firing'; S.settleT = 0;
+  shoot(p, w);
+}
+function shoot(p, w) {
+  if (!p.alive) return;
+  if (Math.random() < .4) floatText(p.x, p.y - 44, '„' + pick(TAUNT_FIRE) + '“', '#fff');
+  if (w.kind === 'laser') { fireLaser(p, w); return; }
   const n = w.salvo || 1;
   for (let i = 0; i < n; i++) S.timers.push({ t: i * .14, fn: () => launch(p, w, n > 1, i === 0) });
-  UI.onFire(p);
 }
 
 /* Hochenergielaser: gerader Strahl ohne Wind und Schwerkraft, brennt einen Kanal ins Gelände */
@@ -250,7 +266,11 @@ function killTank(t) {
   t.alive = false; t.dying = 0; t.hp = 0;
   const k = t.lastHitBy;
   if (k && k !== t && k.alive !== undefined) { earn(k, 500); k.kills++; k.roundKills++; floatText(k.x, k.y - 34, 'ABSCHUSS +500', '#ffd45c'); }
-  explode(t.x, t.y - 4, 28, 26, k);
+  if (Math.random() < .6) floatText(t.x, t.y - 44, '„' + pick(TAUNT_DIE) + '“', '#fff');
+  const fate = Math.random();                               // Abgang: normale Detonation, Munitionsbrand oder auslaufender Treibstoff
+  if (fate < .6) explode(t.x, t.y - 4, 28, 26, k);
+  else if (fate < .8) { explode(t.x, t.y - 4, 46, 42, k); floatText(t.x, t.y - 56, 'MUNITIONSBRAND', '#ffb34a'); }
+  else { explode(t.x, t.y - 4, 22, 20, k); pourNapalm(t.x, 520, k); SFX.burn(); floatText(t.x, t.y - 56, 'TREIBSTOFF BRENNT', '#ffb34a'); }
   for (let i = 0; i < 24; i++) addP('debris', t.x, t.y - 6, rnd(-120, 120), rnd(-220, -60), rnd(1, 2.2), rnd(1, 2.4), i % 3 ? '#222' : t.color);
   S.shake = Math.max(S.shake, 12);
 }
@@ -273,7 +293,7 @@ function update(dt) {
   updateCamera(dt);
 
   if (S.phase === 'aim' && S.cur) {
-    const p = S.cur;
+    const p = S.cur; if (p.power > maxPower(p)) p.power = maxPower(p);
     if (p.ai) aiAct(p, dt);
   } else if (S.phase === 'firing') {
     const busy = S.projectiles.length || S.liqOn || S.blasts.some(q => q.rc < q.r) || S.planes.length || S.timers.length || S.players.some(t => t.alive && (t.falling || t.dying));
@@ -344,6 +364,12 @@ function impact(p, tank, ground) {
   const w = p.w, o = p.owner;
   switch (w.kind) {
     case 'he': case 'cluster': explode(p.x, p.y, w.r, w.dmg, o); break;
+    case 'bounce': {
+      explode(p.x, p.y, w.r, w.dmg, o);
+      const left = p.hops === undefined ? 2 : p.hops - 1;
+      if (left >= 0 && !tank) S.projectiles.push({ x: p.x, y: p.y - 4, vx: p.vx * .7, vy: -Math.max(90, Math.abs(p.vy) * .5), w, owner: o, t: 1, trail: 0, tail: [], trT: 0, hops: left });
+      break;
+    }
     case 'clear': explode(p.x, p.y, w.r, 0, o);
       for (let i = 0; i < 50; i++) addP('debris', p.x + rnd(-w.r, w.r) * .5, p.y, rnd(-150, 150), rnd(-260, -60), rnd(.9, 2), rnd(1, 2.4), pick(S.theme.soil));
       break;
@@ -561,7 +587,7 @@ function aiPlan(p) {
   const w = special.length && Math.random() < (p.ai === 1 ? .35 : .65) ? pick(special) : WEAPONS.he75;
   p.weapon = w.id;
   // Zielen per Simulation
-  const N = [0, 16, 70, 170][p.ai];
+  const N = [0, 16, 70, 170][p.ai], mp = maxPower(p);
   let best = null;
   const score = (a, pw) => {
     const r = simulate(p, a, pw, w);
@@ -570,15 +596,15 @@ function aiPlan(p) {
     return s;
   };
   for (let i = 0; i < N; i++) {
-    const a = target.x > p.x ? rnd(18, 88) : rnd(92, 162), pw = rnd(28, 100), s = score(a, pw);
+    const a = target.x > p.x ? rnd(18, 88) : rnd(92, 162), pw = rnd(28, mp), s = score(a, pw);
     if (!best || s < best.s) best = { a, pw, s };
   }
   if (p.ai >= 2) for (let i = 0, d = 6; i < 50 && best.s > 1; i++, d *= .94) {
-    const a = clamp(best.a + rnd(-d, d), 5, 175), pw = clamp(best.pw + rnd(-d, d), 10, 100), s = score(a, pw);
+    const a = clamp(best.a + rnd(-d, d), 5, 175), pw = clamp(best.pw + rnd(-d, d), 10, mp), s = score(a, pw);
     if (s < best.s) best = { a, pw, s };
   }
   const e = [0, [7, 9], [2.4, 3.2], [.5, .7]][p.ai];
-  S.ai = { angle: clamp(best.a + rnd(-e[0], e[0]), 0, 180), power: clamp(best.pw + rnd(-e[1], e[1]), 8, 100), wait: S.demo ? .5 : .9 };
+  S.ai = { angle: clamp(best.a + rnd(-e[0], e[0]), 0, 180), power: clamp(best.pw + rnd(-e[1], e[1]), 8, mp), wait: S.demo ? .5 : .9 };
 }
 
 function aiAct(p, dt) {

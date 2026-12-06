@@ -28,7 +28,7 @@
   <div id="bottom" class="panel">
     <div class="grp"><button class="btn sq" data-hold="mvL">◀</button><div class="ro"><small>DIESEL</small><b id="fuelTxt"></b></div><button class="btn sq" data-hold="mvR">▶</button></div>
     <div class="grp"><button class="btn sq" data-hold="angL">↺</button><div class="ro"><small>WINKEL</small><b id="angTxt"></b></div><button class="btn sq" data-hold="angR">↻</button></div>
-    <div class="grp"><button class="btn sq" data-hold="pwD">−</button><div class="ro"><small>LADUNG</small><b id="pwTxt"></b><div id="pwBar" class="bar"><span></span></div></div><button class="btn sq" data-hold="pwU">+</button></div>
+    <div class="grp"><button class="btn sq" data-hold="pwD">−</button><div class="ro"><small id="pwLbl">LADUNG</small><b id="pwTxt"></b><div id="pwBar" class="bar"><span></span></div></div><button class="btn sq" data-hold="pwU">+</button></div>
     <button id="btnWeapon" class="btn"><canvas id="wIcon" width="96" height="96"></canvas><div class="col"><small>MUNITION</small><b id="wName"></b></div><em id="wAmmo"></em></button>
     <button id="btnFire" class="btn">FEUER</button>
   </div>
@@ -59,6 +59,7 @@
         <div class="opt"><small>KOMMANDANTEN</small><div class="seg" id="oCount"></div></div>
         <div class="opt"><small>RUNDEN</small><div class="seg" id="oRounds"></div></div>
         <div class="opt"><small>WIND</small><div class="seg" id="oWind"></div></div>
+        <div class="opt"><small>ZUGFOLGE</small><div class="seg" id="oSync"></div></div>
         <div class="opt"><small>FELDGRENZE</small><div class="seg" id="oWalls"></div></div>
         <div class="opt"><small>STARTKAPITAL</small><div class="seg" id="oMoney"></div></div>
         <div class="opt"><small>SCHAUPLATZ</small><button class="btn wide" id="oTheme"></button></div>
@@ -96,6 +97,8 @@
       <p class="tabOnly"><b>Überblick.</b> Auf dem iPad liegt das gesamte Schlachtfeld fest im Bild – kein Zoomen, kein Scrollen. Fliegt ein Geschoss über den Bildrand, zeigt ein Pfeil oben seine Position und Höhe. Die Leiste unter der Kopfzeile zeigt alle Kommandanten mit Panzerung.</p>
       <p class="phoneOnly"><b>Überblick.</b> Das Schlachtfeld ist mehrere Bildschirme breit. Mit zwei Fingern zoomen, über <i>⤢</i> zwischen Nah- und Gesamtansicht wechseln, auf der Übersichtskarte oben tippen oder ziehen, um die Kamera zu verschieben. Im Flug folgt die Kamera dem Geschoss.</p>
       <p><b>Wind.</b> Die Anzeige oben zeigt Richtung und Stärke. Er wechselt mit jedem Zug.</p>
+      <p><b>Zugfolge.</b> Reihum: jeder Schuss wird sofort ausgetragen. Salve: erst legen alle Kommandanten Winkel und Ladung fest, dann feuern alle gleichzeitig.</p>
+      <p><b>Panzerung und Ladung.</b> Je schwerer ein Panzer beschädigt ist, desto kleiner die größte Treibladung, die er noch verschießen kann.</p>
       <p><b>Flugbahn.</b> Geschosse ziehen eine Leuchtspur. Deine letzte Flugbahn bleibt gestrichelt stehen – so schießt du dich ein.</p>
       <p><b>Napalm.</b> Brennt als zähe Flüssigkeit: füllt Krater und Senken, läuft über und fließt hangabwärts. Wer tiefer steht, lebt gefährlich.</p>
       <p><b>Feldgrenze.</b> Offen: Geschosse verlassen das Feld. Prallwand: sie prallen am Rand zurück. Umlauf: sie kommen auf der anderen Seite wieder herein.</p>

@@ -13,7 +13,7 @@ const UI = {
   },
 
   init() {
-    cv = $('cv'); ctx = cv.getContext('2d');
+    cv = $('cv'); ctx = cv.getContext('2d'); $('ver').textContent = $('loadVer').textContent = 'Version ' + VERSION;
     try { this.cfg = JSON.parse(localStorage.getItem('brawltank.cfg')); SFX.on = localStorage.getItem('brawltank.sound') !== '0'; } catch (e) { }
     if (!this.cfg || !this.cfg.players || this.cfg.players.length !== COLORS.length) this.cfg = this.defaults();
     this.resize(); window.addEventListener('resize', () => this.resize());
@@ -154,13 +154,16 @@ const UI = {
       if (p.por === undefined) p.por = (i + 7) % 8;
       const po = document.createElement('img'); po.className = 'por'; po.src = `assets/por_${p.por}.jpg`; po.alt = ''; po.onclick = () => { SFX.click(); p.por = (p.por + 1) % 8; this.renderSetup(); };
       const cn = document.createElement('canvas'); cn.width = 198; cn.height = 102; drawTankPreview(cn, TANKS.find(t => t.id === p.model), p.color);
+      const sw = document.createElement('button'); sw.className = 'swatch'; sw.style.background = p.color; sw.setAttribute('aria-label', 'Farbe wechseln');
+      const nextColor = () => { SFX.click(); const used = c.players.slice(0, c.count).filter(q => q !== p).map(q => q.color.toLowerCase()); let k = PALETTE.indexOf(p.color.toLowerCase()); for (let n = 0; n < PALETTE.length; n++) { k = (k + 1) % PALETTE.length; if (!used.includes(PALETTE[k])) break; } p.color = PALETTE[k]; this.renderSetup(); };
+      sw.onclick = nextColor; cn.onclick = nextColor;
       const inp = document.createElement('input'); inp.value = p.name; inp.maxLength = 12; inp.autocapitalize = 'words'; inp.autocomplete = 'off'; inp.spellcheck = false;
       inp.oninput = () => p.name = inp.value;
       const tk = document.createElement('button'); tk.className = 'btn tk'; const model = TANKS.find(t => t.id === p.model); tk.textContent = model.name.toUpperCase();
       tk.onclick = () => { SFX.click(); p.model = TANKS[(TANKS.indexOf(model) + 1) % TANKS.length].id; this.renderSetup(); };
       const ty = document.createElement('button'); ty.className = 'btn ty'; ty.textContent = AI_LEVELS[p.ai].toUpperCase();
       ty.onclick = () => { SFX.click(); p.ai = (p.ai + 1) % 4; this.renderSetup(); };
-      po.style.borderColor = p.color; row.append(po, cn, inp, tk, ty); list.appendChild(row);
+      po.style.borderColor = p.color; row.append(po, sw, cn, inp, tk, ty); list.appendChild(row);
     });
   },
   startMatch() {

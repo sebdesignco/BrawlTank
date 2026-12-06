@@ -40,7 +40,7 @@ const UI = {
     tap('shDone', () => this.nextShop());
     tap('rMenu', () => this.toMenu());
     tap('rNext', () => this.afterResult());
-    const snd = () => { SFX.on = !SFX.on; try { localStorage.setItem('brawltank.sound', SFX.on ? '1' : '0'); } catch (e) { } this.syncSound(); };
+    const snd = () => { SFX.on = !SFX.on; try { localStorage.setItem('brawltank.sound', SFX.on ? '1' : '0'); } catch (e) { } this.syncSound(); SFX.music(SFX.want); };
     tap('mSound', snd); tap('pSound', snd); this.syncSound();
     // Feuerknopf: kurz tippen = Schuss mit eingestellter Ladung; gedrückt halten = Ladung pendelt, Loslassen feuert
     const fb = $('btnFire'), canFire = () => { const p = S.cur; return p && !p.ai && S.phase === 'aim' && !this.paused ? p : null; };
@@ -122,7 +122,7 @@ const UI = {
   syncSound() { $('mSound').textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS'); },
 
   toMenu() {
-    this.paused = false; $('hud').classList.add('hidden'); this.show('menu');
+    this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music('menu');
     S.themeSeed = (Math.random() * 5) | 0;
     newMatch({ demo: true, rounds: 1e9, wind: 1, money: 0, theme: 'random',
       players: shuffle(TANKS.slice()).slice(0, 4).map((t, i) => ({ name: AI_NAMES[i], ai: 2, color: COLORS[i].hex, model: t.id })) });
@@ -167,7 +167,7 @@ const UI = {
     });
   },
   startMatch() {
-    const c = this.cfg;
+    const c = this.cfg; SFX.music('battle');
     try { localStorage.setItem('brawltank.cfg', JSON.stringify(c)); } catch (e) { }
     S.themeSeed = (Math.random() * 5) | 0;
     CAM.userZ = 1.3; this.lastCur = null;

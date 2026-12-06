@@ -2,7 +2,7 @@
 /* ===== BrawlTank – Spiellogik ===== */
 const V = { cw: 0, ch: 0, sc0: 1, dpr: 1, hudT: 0, hudB: 0 };
 const S = {
-  players: [], projectiles: [], particles: [], fires: [], planes: [], timers: [], texts: [], blasts: [], fx: [], props: [], scorch: [], clouds: [],
+  players: [], beams: [], projectiles: [], particles: [], fires: [], planes: [], timers: [], texts: [], blasts: [], fx: [], props: [], scorch: [], clouds: [],
   phase: 'idle', demo: false, W: 850, h: null, wind: 0, cur: null, time: 0, shake: 0, flash: 0, terrainDirty: true, theme: THEMES[0],
 };
 
@@ -72,7 +72,7 @@ function startRound() {
   genTerrain();
   S.liq = new Float32Array(S.W + 1); S.liqSrc = []; S.liqOn = false; S.liqA = 1e9; S.liqB = -1e9; S.liqT = 0;
   S.players.forEach(p => p.trace = null);
-  for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch']) S[k].length = 0;
+  for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch', 'beams']) S[k].length = 0;
   const n = S.players.length, slots = shuffle(S.players.map((_, i) => i));
   S.players.forEach((p, i) => {
     const seg = (S.W - 80) / n;
@@ -132,9 +132,35 @@ function fire(p) {
   const w = WEAPONS[p.weapon];
   if (w.qty !== Infinity) p.inv[w.id]--;
   S.phase = 'firing'; S.settleT = 0; p.trace = [];
+  if (w.kind === 'laser') { fireLaser(p, w); UI.onFire(p); return; }
   const n = w.salvo || 1;
   for (let i = 0; i < n; i++) S.timers.push({ t: i * .14, fn: () => launch(p, w, n > 1, i === 0) });
   UI.onFire(p);
+}
+
+/* Hochenergielaser: gerader Strahl ohne Wind und Schwerkraft, brennt einen Kanal ins Gelände */
+function fireLaser(p, w) {
+  const a = rad(p.angle), dx = Math.cos(a), dy = -Math.sin(a), m = muzzlePos(p), range = 80 + p.power * 6.2, hit = new Set(), wl = S.cfg.walls | 0;
+  let x = m.x, y = m.y, sx = x, sy = y, burn = 0, ux = dx; const segs = [];
+  for (let d = 0; d < range && burn < 240; d += 2) {
+    x += ux * 2; y += dy * 2;
+    if (x < 0 || x > S.W) {
+      if (wl === 1) { ux = -ux; x = clamp(x, 0, S.W); segs.push([sx, sy, x, y]); sx = x; sy = y; }
+      else if (wl === 2) { segs.push([sx, sy, x, y]); x += x < 0 ? S.W : -S.W; sx = x; sy = y; }
+      else break;
+    }
+    if (y > FLOOR || y < -400) break;
+    if (y >= groundAt(x)) { carve(x, y, w.r); burn += 2; if (d % 8 === 0) { addP('fire', x, y, rnd(-20, 20), rnd(-50, -10), rnd(.2, .5), rnd(2, 4)); addP('smoke', x, y - 2, rnd(-6, 6), rnd(-40, -15), rnd(.6, 1.4), rnd(2, 4)); } }
+    for (const t of S.players) {
+      if (!t.alive || t === p || hit.has(t)) continue;
+      const ex = (x - t.x) / 12, ey = (y - (t.y - 5)) / 6.5;
+      if (ex * ex + ey * ey < 1) { hit.add(t); damage(t, w.dmg, p); for (let i = 0; i < 14; i++) addP('spark', x, y, rnd(-110, 110), rnd(-110, 110), rnd(.3, .7), 1); }
+    }
+  }
+  segs.push([sx, sy, x, y]);
+  S.beams.push({ segs, t: 0, dur: .7 }); S.timers.push({ t: .8, fn: () => { } });
+  p.recoil = .4; S.flash = Math.max(S.flash, .15);
+  SFX.tone(.6, 1900, 240, .5, 'sawtooth'); SFX.noise(.5, 6000, 1500, .3, 'highpass'); haptic('medium');
 }
 
 function launch(p, w, spread, lead) {
@@ -241,6 +267,7 @@ function update(dt) {
 
   for (let i = S.blasts.length - 1; i >= 0; i--) { const bl = S.blasts[i]; bl.t += dt; growBlast(bl); if (bl.t > bl.dur) S.blasts.splice(i, 1); }
   for (let i = S.fx.length - 1; i >= 0; i--) if ((S.fx[i].t += dt) > S.fx[i].dur) S.fx.splice(i, 1);
+  for (let i = S.beams.length - 1; i >= 0; i--) if ((S.beams[i].t += dt) > S.beams[i].dur) S.beams.splice(i, 1);
   for (let i = S.texts.length - 1; i >= 0; i--) if ((S.texts[i].t += dt) > 1.4) S.texts.splice(i, 1);
   S.shake *= Math.pow(.02, dt); S.flash = Math.max(0, S.flash - dt * .7);
   updateCamera(dt);
@@ -273,7 +300,15 @@ function stepProjectile(p, dt) {
     if (hitTank(p, null) || p.rollT > 5 || (p.rollT > .5 && Math.abs(p.vx) < 5) || p.x < 1 || p.x > S.W - 1) { explode(p.x, p.y, w.r, w.dmg, p.owner); return true; }
     return false;
   }
-  p.vy += GRAV * dt; if (!p.noWind) p.vx += S.wind * WIND_K * dt;
+  if (w.guided && p.t > .45 && p.vy > -20) {                // Lenkflugkörper: im Sinkflug aufs nächste Ziel eindrehen
+    let tg = p.tg; if (!tg || !tg.alive) { let bd = 1e9; tg = null; for (const t of S.players) if (t.alive && t !== p.owner) { const q = Math.hypot(t.x - p.x, t.y - p.y); if (q < bd) { bd = q; tg = t; } } p.tg = tg; }
+    if (tg) {
+      const sp = Math.max(170, Math.hypot(p.vx, p.vy)), cur = Math.atan2(p.vy, p.vx), want = Math.atan2(tg.y - 5 - p.y, tg.x - p.x);
+      let df = want - cur; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI;
+      const na = cur + clamp(df, -2.1 * dt, 2.1 * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; p.homing = true;
+    }
+  }
+  if (!p.homing) { p.vy += GRAV * dt; if (!p.noWind) p.vx += S.wind * WIND_K * dt; }
   p.x += p.vx * dt; p.y += p.vy * dt;
   const wl = S.cfg.walls | 0;                               // Feldgrenze: 1 = Prallwand, 2 = Umlauf
   if (wl === 1 && (p.x < 0 && p.vx < 0 || p.x > S.W && p.vx > 0)) { p.vx *= -.82; p.x = clamp(p.x, 0, S.W); SFX.thud(); for (let i = 0; i < 6; i++) addP('spark', p.x, p.y, rnd(-60, 60), rnd(-60, 60), .3, 1); }
@@ -309,6 +344,9 @@ function impact(p, tank, ground) {
   const w = p.w, o = p.owner;
   switch (w.kind) {
     case 'he': case 'cluster': explode(p.x, p.y, w.r, w.dmg, o); break;
+    case 'clear': explode(p.x, p.y, w.r, 0, o);
+      for (let i = 0; i < 50; i++) addP('debris', p.x + rnd(-w.r, w.r) * .5, p.y, rnd(-150, 150), rnd(-260, -60), rnd(.9, 2), rnd(1, 2.4), pick(S.theme.soil));
+      break;
     case 'tsar': nuke(p.x, p.y, w, o); break;
     case 'dirt':
       addDirt(p.x, p.y, w.r); SFX.thud();
@@ -518,7 +556,7 @@ function aiPlan(p) {
   if (p.hp < 45 && p.inv.repair > 0) useItem(p, 'repair');
   if (p.inv.shield > 0 && p.shield <= 0) useItem(p, 'shield');
   // Munition
-  const own = WEAPON_LIST.filter(w => !['item', 'passive', 'dirt'].includes(w.kind) && ammo(p, w.id) > 0 && (w.id !== 'tsar' || dist > 190) && (w.r < dist - 25 || w.id === 'he75'));
+  const own = WEAPON_LIST.filter(w => !['item', 'passive', 'dirt'].includes(w.kind) && !w.noAI && ammo(p, w.id) > 0 && (w.id !== 'tsar' || dist > 190) && (w.r < dist - 25 || w.id === 'he75'));
   const special = own.filter(w => w.id !== 'he75');
   const w = special.length && Math.random() < (p.ai === 1 ? .35 : .65) ? pick(special) : WEAPONS.he75;
   p.weapon = w.id;
@@ -554,7 +592,7 @@ function aiAct(p, dt) {
 function aiShop(p) {
   let guard = 0;
   while (guard++ < 12) {
-    const opts = WEAPON_LIST.filter(w => w.price > 0 && w.price <= p.money - 500 && w.id !== 'dirt' && (w.id !== 'fuel') && (w.id !== 'chute' || !(p.inv.chute > 1)) && (w.kind !== 'item' || !(p.inv[w.id] > 0)));
+    const opts = WEAPON_LIST.filter(w => w.price > 0 && w.price <= p.money - 500 && w.id !== 'dirt' && !w.noAI && (w.id !== 'fuel') && (w.id !== 'chute' || !(p.inv.chute > 1)) && (w.kind !== 'item' || !(p.inv[w.id] > 0)));
     if (!opts.length || Math.random() < .12) break;
     buy(p, pick(opts).id);
   }

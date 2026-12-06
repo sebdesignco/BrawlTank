@@ -281,6 +281,13 @@ function render() {
   for (const p of S.projectiles) drawProjectile(c, p);
   drawFx(c);
   drawParticles(c);
+  for (const bm of S.beams) {                               // Laserstrahl
+    const f = 1 - bm.t / bm.dur, k = visK(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+    for (const [x0, y0, x1, y1] of bm.segs) for (const [lw, col] of [[7 * k, `rgba(255,40,30,${.35 * f})`], [3 * k, `rgba(255,110,90,${.8 * f})`], [1.1 * k, `rgba(255,255,255,${f})`]]) {
+      c.strokeStyle = col; c.lineWidth = lw * (.5 + .5 * f); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
   for (const bl of S.blasts) {
     const r = Math.max(2, bl.rc), f = bl.t < bl.g ? 1 : Math.max(0, 1 - (bl.t - bl.g) / (bl.dur - bl.g));
     c.globalCompositeOperation = 'lighter';
@@ -370,8 +377,9 @@ function drawOverlays(c) {
       for (let i = 0; i < tr.length; i++) { if (tr[i] === null) { pen = false; continue; } pen ? c.lineTo(tr[i], tr[i + 1]) : c.moveTo(tr[i], tr[i + 1]); pen = true; i++; }
       c.stroke(); c.restore();
     }
+    const lz = WEAPONS[p.weapon].kind === 'laser';
     for (let i = 0; i < 12; i++) {
-      for (let j = 0; j < 2; j++) { vy += GRAV / 60; x += vx / 60; y += vy / 60; }
+      if (lz) { x += Math.cos(a) * 9; y -= Math.sin(a) * 9; } else for (let j = 0; j < 2; j++) { vy += GRAV / 60; x += vx / 60; y += vy / 60; }
       const rr = (1.7 - i * .07) * k; c.fillStyle = `rgba(0,0,0,${.45 - i * .03})`; c.beginPath(); c.arc(x, y, rr + .5 * k, 0, 7); c.fill();
       c.fillStyle = `rgba(255,${245 - i * 4},${200 - i * 8},${.95 - i * .06})`; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill();
     }
@@ -428,6 +436,9 @@ function drawIcon(cnv, id) {
     case 'he88': shell('#c9a54a', '#a33226', 1.05); break;
     case 'katjuscha': for (const o of [-5, 0, 5]) { c.save(); c.translate(o, -o * .6); rocket('#59624a', .62); c.restore(); } break;
     case 'v2': rocket('#d8d8d0', 1.05); break;
+    case 'guided': rocket('#8fa3ad', .85); c.strokeStyle = '#e24b35'; c.lineWidth = 1.3; c.beginPath(); c.arc(18, 17, 3.6, 0, 7); c.moveTo(18, 12); c.lineTo(18, 22); c.moveTo(13, 17); c.lineTo(23, 17); c.stroke(); break;
+    case 'laser': c.strokeStyle = 'rgba(255,60,40,.45)'; c.lineWidth = 5; c.beginPath(); c.moveTo(3, 20); c.lineTo(21, 4); c.stroke(); c.strokeStyle = '#ff6a50'; c.lineWidth = 2.4; c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = .9; c.stroke(); c.fillStyle = '#ffd9a0'; for (let i = 0; i < 6; i++) { const q = i * 1.05; c.beginPath(); c.moveTo(21, 4); c.lineTo(21 + Math.cos(q) * 3, 4 + Math.sin(q) * 3); c.lineTo(21 + Math.cos(q + .4) * 1.2, 4 + Math.sin(q + .4) * 1.2); c.fill(); } break;
+    case 'clear': c.fillStyle = '#7a5f3a'; c.beginPath(); c.moveTo(1, 22); c.lineTo(1, 12); c.lineTo(5, 12); c.quadraticCurveTo(12, 24, 19, 12); c.lineTo(23, 12); c.lineTo(23, 22); c.fill(); c.fillStyle = '#5f7a34'; c.fillRect(1, 11, 4, 1.6); c.fillRect(19, 11, 4, 1.6); c.fillStyle = '#c9a54a'; for (const [x, y] of [[8, 7], [12, 4], [16, 7], [12, 9]]) { c.fillRect(x - 1, y - 1, 2, 2); } break;
     case 'cluster': shell('#59624a', '#2a2a26', .7); c.fillStyle = '#c9a54a'; for (const [x, y] of [[5, 17], [11, 19], [17, 17], [8, 13.5]]) { c.beginPath(); c.arc(x, y + 1, 1.7, 0, 7); c.fill(); } break;
     case 'napalm': c.fillStyle = '#e2551f'; c.beginPath(); c.moveTo(12, 2); c.bezierCurveTo(20, 10, 20, 15, 17, 19); c.bezierCurveTo(15, 22, 9, 22, 7, 19); c.bezierCurveTo(3, 14, 9, 11, 12, 2); c.fill(); c.fillStyle = '#ffc640'; c.beginPath(); c.moveTo(12, 10); c.bezierCurveTo(16, 14, 16, 18, 12, 20); c.bezierCurveTo(8, 18, 9, 14, 12, 10); c.fill(); break;
     case 'bunker': c.fillStyle = '#5c4a30'; c.fillRect(2, 13, 20, 9); c.save(); c.translate(12, 10); c.rotate(Math.PI / 2 + .7); c.translate(-12, -12); shell('#7b8087', '#2a2a26', .9); c.restore(); break;

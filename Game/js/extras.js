@@ -9,7 +9,7 @@ const X = {
 
   /* ---------- Runde ---------- */
   onRoundStart() {
-    this.lastShooter = null; this.birds.length = this.lights.length = this.crates.length = this.slumps.length = 0; this.slowT = 0; this.bolt = null;
+    this.lastShooter = null; this.birds.length = this.lights.length = this.crates.length = this.slumps.length = 0; this.slowT = 0; this.bolt = null; this.warn = null;
     this.water = new Float32Array(S.W + 1); this.waterOn = false; this.turns = 0;
     S.players.forEach(p => Object.assign(p, { rShots: 0, rHits: 0, rFar: 0, rBig: 0, rMulti: 0, shotKills: 0, shotHit: false }));
     const cold = S.theme.id === 'winter' || S.theme.id === 'alps', dry = S.theme.id === 'desert', r = Math.random();
@@ -129,7 +129,7 @@ const X = {
     S.turnPos = (S.order.indexOf(sv.cur) - 1 + S.order.length) % S.order.length; S.resumed = true;
     S.phase = 'intro'; S.flash = 0; S.shake = 0; S.terrainDirty = true;
     UI.show(null); $('hud').classList.remove('hidden'); SFX.music('battle');
-    CAM.focusX = S.W / 2; snapCamera(); UI.onRoundStart();
+    CAM.focusX = S.W / 2; snapCamera(); UI.onRoundStart(); S.timers.push({ t: 2.2, fn: () => X.announceWeather() });
     S.timers.push({ t: 1, fn: nextTurn });
     return true;
   },
@@ -140,7 +140,7 @@ const X = {
     this.turns++;
     const ev = S.resumed || this.turns < 3 || S.cfg.events === 0 || Math.random() > .17 ? null : this.event();
     S.resumed = false;
-    if (ev && typeof UI !== 'undefined') UI.banner(ev + ' · ' + p.name.toUpperCase(), 2600);
+    if (ev) UI.notice(ev[0], ev[1]);
     this.saveTurn(p);
   },
   event() {
@@ -148,19 +148,26 @@ const X = {
     if (r < .42) {                                          // Versorgungskiste am Fallschirm
       let x = 0; for (let i = 0; i < 30; i++) { x = Math.round(rnd(40, S.W - 40)); if (S.players.every(t => !t.alive || Math.abs(t.x - x) > 30)) break; }
       this.crates.push({ x, y: groundAt(x) - 230, vy: 0, landed: false }); SFX.play('gust', .4);
-      return 'VERSORGUNGSABWURF';
+      return ['VERSORGUNGSABWURF', 'Eine Kiste schwebt ' + this.where(x) + ' herab. Wer zuerst hinfährt, bekommt den Inhalt.'];
     }
     if (r < .64) {                                          // Windböe
       const wm = Math.max(5, [0, 5, 10][S.cfg.wind]); let w = Math.round(rnd(.5, 1) * wm) * (Math.random() < .5 ? -1 : 1); if (w === S.wind) w = -w;
-      S.wind = w; SFX.play('gust', .9); return 'WINDBÖE';
+      S.wind = w; SFX.play('gust', .9); return ['WINDBÖE', 'Der Wind springt um: jetzt ' + (w < 0 ? '◀ ' : '') + Math.abs(w) + (w > 0 ? ' ▶' : '') + '. Neu zielen!'];
     }
     if (r < .8) {                                           // Blitz schlägt abseits der Panzer ein
-      for (let i = 0; i < 30; i++) { const x = Math.round(rnd(30, S.W - 30)); if (free(x)) { this.strike(x); return 'BLITZEINSCHLAG'; } }
+      for (let i = 0; i < 30; i++) { const x = Math.round(rnd(30, S.W - 30)); if (free(x)) { this.warn = { x, t: 2.2 }; SFX.play('thunder', .35, 1.5); return ['BLITZWARNUNG', 'Gleich schlägt ' + this.where(x) + ' ein Blitz ein – die Stelle ist markiert.']; } }
       return null;
     }
     const cold = S.theme.id === 'winter' || S.theme.id === 'alps', t = this.wx.type;
-    if (t === 'clear') { this.wx.type = Math.random() < .6 ? (cold ? 'snow' : 'rain') : 'fog'; return this.wx.type === 'fog' ? 'NEBEL ZIEHT AUF' : cold ? 'SCHNEEFALL SETZT EIN' : 'REGEN SETZT EIN'; }
-    this.wx.type = 'clear'; return 'ES KLART AUF';
+    if (t === 'clear') { this.wx.type = Math.random() < .6 ? (cold ? 'snow' : 'rain') : 'fog'; return this.wx.type === 'fog' ? ['NEBEL ZIEHT AUF', 'Die Sicht wird schlecht – Ziele verschwinden im Dunst.'] : cold ? ['SCHNEEFALL SETZT EIN', 'Schnee löscht Brände schneller.'] : ['REGEN SETZT EIN', 'Regen löscht Brände und sammelt sich in Kratern.']; }
+    this.wx.type = 'clear'; return ['ES KLART AUF', 'Freie Sicht, kein Niederschlag mehr.'];
+  },
+  where(x) { const p = S.cur; if (!p) return 'auf dem Feld'; const d = Math.round(Math.abs(x - p.x) / 10) * 10; return d < 30 ? 'direkt bei ' + p.name : d + ' m ' + (x < p.x ? 'links' : 'rechts') + ' von ' + p.name; },
+  /* Wetter der Runde ansagen, damit niemand rätselt, warum es dunkel wird oder Feuer ausgeht */
+  announceWeather() {
+    const w = this.wx, t = { rain: ['REGEN', 'Löscht Brände und sammelt sich in Kratern.'], snow: ['SCHNEEFALL', 'Löscht Brände schneller.'], fog: ['NEBEL', 'Schlechte Sicht – Ziele verschwinden im Dunst.'], storm: ['GEWITTER', 'Regen löscht Brände, dazu Wetterleuchten und Donner.'] }[w.type];
+    if (t) UI.notice('WETTER: ' + t[0] + (w.dusk ? ' · DÄMMERUNG' : ''), t[1] + (w.dusk ? ' Es wird dunkel.' : ''), 5000);
+    else if (w.dusk) UI.notice('DÄMMERUNG', 'Es wird dunkel – nur Feuer und Explosionen leuchten.', 5000);
   },
   strike(x) {
     const y = groundAt(x); this.bolt = { x, y, t: .35, seed: (Math.random() * 1e6) | 0 }; S.flash = Math.max(S.flash, .7);
@@ -212,6 +219,7 @@ const X = {
   update(dt) {
     for (let i = this.lights.length - 1; i >= 0; i--) if ((this.lights[i].t -= dt) <= 0) this.lights.splice(i, 1);
     if (this.bolt && (this.bolt.t -= dt) <= 0) this.bolt = null;
+    if (this.warn && (this.warn.t -= dt) <= 0) { const x = this.warn.x; this.warn = null; this.strike(x); }
     // Gewitter: Wetterleuchten, gelegentlich ein Einschlag abseits der Panzer
     if (this.wx.type === 'storm' && (this.boltT -= dt) <= 0) {
       this.boltT = rnd(7, 15); S.flash = Math.max(S.flash, .35); SFX.play('thunder', .6, .8 + Math.random() * .3, rnd(.2, .9));
@@ -227,7 +235,7 @@ const X = {
         if (Math.random() < dt * 18) addP('fire', pr.x + rnd(-top * .18, top * .18), pr.y - rnd(.2, .9) * top, rnd(-6, 6) + S.wind, rnd(-40, -14), rnd(.3, .6), rnd(2, 4.5));
         if (Math.random() < dt * 5) addP('smoke', pr.x, pr.y - top, rnd(-4, 4) + S.wind * 2, rnd(-36, -16), rnd(1, 2), rnd(2.5, 5));
         if (Math.random() < dt * 2) this.light(pr.x, pr.y - top * .5, 60, .3);
-        if (pr.burn <= 0) { pr.burn = 0; pr.char = true; }
+        if (pr.burn <= 0) { pr.burn = 0; if (!pr.rot && !pr.fall && Math.random() < .45) Object.assign(pr, { type: 'stump', hu: 11, sink: 1 }); else pr.char = true; }   // manche Bäume brennen bis auf den Stumpf herunter
       }
       if (pr.fall) {
         pr.fv += dt * 3.2; pr.rot = (pr.rot || 0) + pr.fall * pr.fv * dt;
@@ -237,7 +245,7 @@ const X = {
         pr.col += dt * .9;
         if (Math.random() < dt * 30) addP('smoke', pr.x + rnd(-8, 8), pr.y - rnd(0, 6), rnd(-28, 28), rnd(-22, -4), rnd(.7, 1.5), rnd(3, 6));
         if (Math.random() < dt * 14) addP('debris', pr.x + rnd(-6, 6), pr.y - rnd(0, top * (1 - pr.col)), rnd(-50, 50), rnd(-90, -20), rnd(.6, 1.2), rnd(.8, 1.6), '#5a534a');
-        if (pr.col >= 1) S.props.splice(i, 1);
+        if (pr.col >= 1) Object.assign(pr, { type: pr.type === 'tower' ? 'debris' : 'rubble', col: 0, hu: 9, sink: 1, rot: 0, fall: 0, burn: 0, char: false });   // Trümmerhaufen bleibt liegen
       }
     }
     // Kisten
@@ -296,7 +304,11 @@ const X = {
   },
   drawBack(c) {                                             // hinter dem Gelände
     c.strokeStyle = 'rgba(20,20,22,.85)'; c.lineWidth = .55; c.lineCap = 'round';
-    for (const b of this.birds) { const f = Math.sin(b.t * 16 + b.ph) * 1.6, a = Math.min(1, (6 - b.t) / 1.5); c.globalAlpha = a; c.beginPath(); c.moveTo(b.x - 2.4, b.y - f); c.lineTo(b.x, b.y); c.lineTo(b.x + 2.4, b.y - f); c.stroke(); }
+    for (const b of this.birds) {
+      const up = Math.sin(b.t * 16 + b.ph) > 0, im = IMG[up ? 'prop_bird1' : 'prop_bird2'], a = Math.min(1, (6 - b.t) / 1.5); c.globalAlpha = a;
+      if (im && im.naturalWidth) { const h = 5, w = h * im.naturalWidth / im.naturalHeight; c.save(); c.translate(b.x, b.y); if (b.vx < 0) c.scale(-1, 1); c.drawImage(im, -w / 2, -h / 2, w, h); c.restore(); }
+      else { const f = up ? 1.6 : -1.6; c.beginPath(); c.moveTo(b.x - 2.4, b.y - f); c.lineTo(b.x, b.y); c.lineTo(b.x + 2.4, b.y - f); c.stroke(); }
+    }
     c.globalAlpha = 1;
   },
   drawWorld(c) {                                            // vor dem Gelände: Wasser, Kisten, Blitz
@@ -318,10 +330,17 @@ const X = {
         c.fillStyle = '#e8e2cf'; c.beginPath(); c.moveTo(-10, -24); c.bezierCurveTo(-9, -36, 9, -36, 10, -24); c.closePath(); c.fill();
         c.fillStyle = '#c8372d'; c.beginPath(); c.moveTo(-3.5, -24); c.bezierCurveTo(-3, -35, 3, -35, 3.5, -24); c.closePath(); c.fill();
       }
-      c.fillStyle = '#6a4a2a'; c.fillRect(-5, -8, 10, 8); c.strokeStyle = '#2c1d10'; c.lineWidth = .5; c.strokeRect(-5, -8, 10, 8);
-      c.beginPath(); c.moveTo(-5, -8); c.lineTo(5, 0); c.moveTo(5, -8); c.lineTo(-5, 0); c.stroke();
-      c.fillStyle = '#e8e2cf'; c.fillRect(-1.6, -5.6, 3.2, 3.2);
+      const ci = IMG.prop_crate;
+      if (ci && ci.naturalWidth) c.drawImage(ci, -6.5, -8, 13, 13 * ci.naturalHeight / ci.naturalWidth);
+      else { c.fillStyle = '#6a4a2a'; c.fillRect(-5, -8, 10, 8); c.strokeStyle = '#2c1d10'; c.lineWidth = .5; c.strokeRect(-5, -8, 10, 8); }
       c.restore();
+    }
+    if (this.warn) {                                        // angekündigter Blitz: pulsierende Marke über der Einschlagstelle
+      const x = this.warn.x, y = groundAt(x), q = (performance.now() / 300) % 1;
+      c.save(); c.strokeStyle = '#ffe36b'; c.fillStyle = '#ffe36b'; c.lineWidth = 1.2; c.globalAlpha = 1 - q;
+      c.beginPath(); c.ellipse(x, y, 6 + q * 18, 2 + q * 5, 0, 0, 7); c.stroke(); c.globalAlpha = 1;
+      c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x - 5, y - 18); c.lineTo(x + 5, y - 18); c.closePath(); c.fill();
+      c.fillRect(x - 1, y - 30, 2, 9); c.restore();
     }
     if (this.bolt) {
       const rr = seeded(this.bolt.seed), f = Math.min(1, this.bolt.t / .2); let x = this.bolt.x, y = this.bolt.y;

@@ -29,6 +29,10 @@ const UI = {
     const tap = (id, fn) => $(id).addEventListener('click', () => { SFX.click(); fn(); });
     tap('mStart', () => this.showSetup());
     tap('mHelp', () => this.show('help'));
+    tap('mResume', () => { if (!X.resume()) this.toMenu(); });
+    tap('mBoard', () => { $('bBody').innerHTML = X.boardHtml(); this.show('board'); });
+    tap('bClose', () => this.show('menu'));
+    tap('bReset', () => { if (confirm('Bestenliste wirklich löschen?')) { X.resetStats(); $('bBody').innerHTML = X.boardHtml(); } });
     tap('hClose', () => this.show('menu'));
     tap('sBack', () => this.show('menu'));
     tap('sGo', () => this.startMatch());
@@ -96,7 +100,7 @@ const UI = {
     let last = performance.now();
     const frame = t => {
       const dt = Math.min(.034, (t - last) / 1000); last = t;
-      SFX.frame(); if (!this.paused) { this.tickHeld(dt); for (let i = this.human() || S.demo ? 1 : this.speed; i-- > 0;) update(dt); }
+      SFX.frame(); if (!this.paused) { this.tickHeld(dt); const k = X.timeK(dt); for (let i = this.human() || S.demo || k < 1 ? 1 : this.speed; i-- > 0;) update(dt * k); }
       render(); this.sync();
       requestAnimationFrame(frame);
     };
@@ -117,12 +121,12 @@ const UI = {
   },
 
   show(id) {
-    for (const s of ['menu', 'setup', 'armory', 'shop', 'result', 'pause', 'help']) $(s).classList.toggle('hidden', s !== id);
+    for (const s of ['menu', 'setup', 'armory', 'shop', 'result', 'pause', 'help', 'board']) $(s).classList.toggle('hidden', s !== id);
   },
   syncSound() { $('mSound').textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS'); },
 
   toMenu() {
-    this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music('menu');
+    this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music('menu'); $('mResume').classList.toggle('hidden', !X.hasSave());
     S.themeSeed = (Math.random() * 5) | 0;
     newMatch({ demo: true, rounds: 1e9, wind: 1, money: 0, theme: 'random',
       players: shuffle(TANKS.slice()).slice(0, 4).map((t, i) => ({ name: AI_NAMES[i], ai: 2, color: COLORS[i].hex, model: t.id })) });
@@ -143,6 +147,7 @@ const UI = {
     this.seg('oWalls', [0, 1, 2, 3, 4], c.walls | 0, v => ['OFFEN', 'PRALL', 'UMLAUF', 'BETON', 'ZUFALL'][v], v => c.walls = v);
     this.seg('oWindFix', [0, 1], c.windFix | 0, v => ['ZUG', 'RUNDE'][v], v => c.windFix = v);
     this.seg('oTrace', [0, 1], c.trace | 0, v => ['AUS', 'AN'][v], v => c.trace = v);
+    this.seg('oEvents', [0, 1], c.events === 0 ? 0 : 1, v => ['AUS', 'AN'][v], v => c.events = v);
     this.seg('oStock', [0, 1], c.unlimited | 0, v => ['DEPOT', 'ALLES'][v], v => c.unlimited = v);
     if (!(c.money >= 10000)) c.money = 50000;
     this.seg('oMoney', [25000, 50000, 100000], c.money, v => v / 1000 + 'K', v => c.money = v);
@@ -171,7 +176,7 @@ const UI = {
     try { localStorage.setItem('brawltank.cfg', JSON.stringify(c)); } catch (e) { }
     S.themeSeed = (Math.random() * 5) | 0;
     CAM.userZ = 1.3; this.lastCur = null;
-    newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, windFix: c.windFix | 0, unlimited: c.unlimited | 0, trace: c.trace | 0, money: c.money, theme: c.theme,
+    newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, windFix: c.windFix | 0, unlimited: c.unlimited | 0, trace: c.trace | 0, events: c.events === 0 ? 0 : 1, money: c.money, theme: c.theme,
       players: c.players.slice(0, c.count).map((p, i) => ({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), ai: p.ai, color: p.color, model: p.model, por: p.por })) }, true);
     if (c.unlimited) { stockAll(); this.shopQueue = []; this.nextShop(); return; }
     S.players.filter(p => p.ai).forEach(aiShop);             // Einkauf schon vor der ersten Runde
@@ -296,6 +301,9 @@ const UI = {
       $('rTitle').textContent = `RUNDE ${S.round} VON ${S.rounds}`; $('rSub').textContent = w ? `${w.name.toUpperCase()} HÄLT DAS FELD` : 'KEIN ÜBERLEBENDER';
       $('rNext').textContent = 'INS DEPOT'; $('rArt').innerHTML = ''; $('result').classList.remove('final');
     }
+    const aw = S.awards || [];
+    $('rAwards').innerHTML = aw.map(a => `<div class="aw"><small>${a.title}</small><b style="color:${a.color}">${a.name.toUpperCase()}</b><em>${a.val}</em></div>`).join('') +
+      (last ? '' : `<p>Sold für alle: 10.000 Grundsold, dazu 5.000 Aufholsold je Rang hinter dem Führenden.</p>`);
     this.show('result');
   },
   afterResult() {
@@ -307,7 +315,7 @@ const UI = {
   nextShop() {
     const p = this.shopQueue.shift();
     if (!p) { this.show(null); $('hud').classList.remove('hidden'); SFX.music('battle'); SFX.start(); startRound(); return; }
-    SFX.music('shop'); this.shopPlayer = p; this.renderShop(); this.show('shop');
+    SFX.music('shop'); X.saveShop(); this.shopPlayer = p; this.renderShop(); this.show('shop');
   },
   renderShop() {
     const p = this.shopPlayer, g = $('shGrid'), top = g.scrollTop; g.innerHTML = '';

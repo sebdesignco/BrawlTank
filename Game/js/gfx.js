@@ -65,6 +65,7 @@ function drawTank(c, p) {
   if (wr) { c.scale(f, 1); const wh = s.w * u * wr.naturalHeight / wr.naturalWidth; c.drawImage(wr, -s.w * u / 2, -wh + SINK, s.w * u, wh); c.restore(); return; }
   c.save(); c.translate(f * pl.x, pl.y); c.rotate(-(dead ? rad(f > 0 ? -9 : 189) : rad(p.angle)) - p.tilt); drawGun(c, m, p.color, p.recoil, dead, f < 0); c.restore();
   c.scale(f, 1); c.drawImage(tinted('tank_' + m.id, p.color, dead), -s.w * u / 2, -s.h * u + SINK, s.w * u, s.h * u);
+  if (!dead) X.drawDamage(c, p, m.L, s.h * u);
   const ar = !dead && p.shield > 0 && ok('armor_' + (p.shFrac >= .99 ? 3 : p.shFrac >= .95 ? 2 : 1));
   if (ar) { const aw = m.L * .7, ah = aw * ar.naturalHeight / ar.naturalWidth; c.drawImage(ar, -aw / 2, -s.h * u * .36 - ah / 2 + SINK, aw, ah); }
   if (!dead) {                                           // Wimpel in Spielerfarbe
@@ -182,8 +183,8 @@ function worldTransform(c, shx, shy) { c.setTransform(CAM.sc, 0, 0, CAM.sc, -CAM
 function drawProp(c, pr) {
   const im = IMG['prop_' + pr.type], m = SPRITE_META.props[pr.type]; if (!im || !m) return;
   const hU = pr.hu * pr.s, wU = hU * m.w / m.h;
-  c.save(); c.translate(pr.x, pr.y + pr.sink * pr.s); if (pr.flip) c.scale(-1, 1);
-  c.drawImage(im, -wU / 2, -hU, wU, hU); c.restore();
+  c.save(); c.translate(pr.x, pr.y + pr.sink * pr.s + (pr.col ? pr.col * hU : 0)); if (pr.rot) c.rotate(pr.rot); if (pr.col) c.translate(rnd(-.4, .4), 0); if (pr.flip) c.scale(-1, 1);
+  c.drawImage(pr.char ? X.charred(pr) : im, -wU / 2, -hU, wU, hU); c.restore();
 }
 const PROP_SIZE = { fir: [36, 2], jungletree: [34, 2], banana: [20, 1.5], tower: [30, 1.5], bunker: [13, 2], teeth: [8, 1.5], sandbag: [6, 1.2], boulder: [10, 2], pine: [34, 2], bare: [26, 2], palm: [30, 1.5], pole: [30, 2], hedgehog: [9, 1.2], wire: [9, 1], ruin: [20, 1.5], rock: [9, 2] };
 
@@ -295,6 +296,7 @@ function render() {
   const vl = CAM.left - 40, vr = CAM.left + V.cw / CAM.sc + 40;
 
   for (const pl of S.planes) drawPlane(c, pl);
+  X.drawBack(c);
   for (const pr of S.props) if (pr.x > vl && pr.x < vr) { pr.y = groundAt(pr.x); drawProp(c, pr); }
   for (const p of S.players) if (!p.alive && p.wreck) drawTank(c, p);
 
@@ -306,6 +308,7 @@ function render() {
   for (const p of S.players) if (p.alive) drawTank(c, p);
   for (const p of S.players) if (p.alive && p.drone) drawDrone(c, p);
   drawLiquid(c);
+  X.drawWorld(c);
   drawWalls(c);
   if (S.traces && S.traces.length) drawTraces(c);
   for (const p of S.projectiles) drawProjectile(c, p);
@@ -330,6 +333,7 @@ function render() {
 
   c.setTransform(1, 0, 0, 1, 0, 0);
   if (th.snow) { c.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 70; i++) { const t = S.time * (18 + i % 7 * 5), x = ((i * 137.5 + t * (.6 + S.wind * .15)) % V.cw + V.cw) % V.cw, y = (i * 91.7 + t * 2.2) % V.ch; c.fillRect(x, y, V.dpr * (1 + i % 2), V.dpr * (1 + i % 2)); } }
+  X.drawScreen(c);
   if (S.flash > 0) { c.fillStyle = `rgba(255,250,235,${Math.min(1, S.flash)})`; c.fillRect(0, 0, V.cw, V.ch); }
   const vg = c.createRadialGradient(V.cw / 2, V.ch / 2, V.ch * .45, V.cw / 2, V.ch / 2, V.cw * .62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.4)');
   c.fillStyle = vg; c.fillRect(0, 0, V.cw, V.ch);

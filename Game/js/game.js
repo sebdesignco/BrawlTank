@@ -112,7 +112,7 @@ function startRound() {
   S.phase = 'intro'; S.flash = 0; S.shake = 0; S.terrainDirty = true;
   S.timers.push({ t: S.demo ? .5 : 1.6, fn: nextTurn });
   CAM.focusX = S.W / 2; snapCamera();
-  X.onRoundStart(); UI.onRoundStart();
+  X.onRoundStart(); UI.onRoundStart(); if (!S.demo) S.timers.push({ t: 2.2, fn: () => X.announceWeather() });
 }
 
 const DEAD_HP = 20;                                         // Panzerung = größte Ladung; unter 20 ist der Panzer zerstört

@@ -24,7 +24,7 @@ function loadAssets(onProgress) {
   for (const n of Object.keys(SPRITE_META.props)) files['prop_' + n] = `prop_${n}.png`;
   for (const n of ITEM_ART) files['item_' + n] = `item_${n}.png`;
   for (const t of TANKS) files['wreck_' + t.id] = `wreck_${t.id}.png`;
-  for (const n of ['shell', 'rocket', 'missile', 'v2', 'bomb', 'tsar']) files['proj_' + n] = `proj_${n}.png`;
+  for (const n of ['shell', 'rocket', 'missile', 'v2', 'bomb', 'tsar', 'napalm', 'cluster', 'bunker', 'mole', 'bomblet', 'bounce']) files['proj_' + n] = `proj_${n}.png`;
   for (let i = 1; i <= 3; i++) files['armor_' + i] = `armor_${i}.png`;
   for (const th of THEMES) { files['bg_' + th.id] = `bg_${th.id}.jpg`; files['soil_' + th.soilTex] = `soil_${th.soilTex}.jpg`; }
   const keys = Object.keys(files); let done = 0;
@@ -227,6 +227,7 @@ function drawDrone(c, t) {
   for (const x of [-5, 5]) { c.beginPath(); c.moveTo(x - rw, -1.6); c.lineTo(x + rw, -1.6); c.stroke(); }
   c.restore();
 }
+const PROJ_ART = { napalm: 'napalm', cluster: 'cluster', hail: 'cluster', bunker: 'bunker', mole: 'mole', bounce: 'bounce' };
 function drawProjectile(c, p) {
   if (p.mole !== undefined) return;
   const w = p.w, a = Math.atan2(p.vy, p.vx), vk = visK() * (p.bomblet ? .8 : 1);
@@ -243,9 +244,9 @@ function drawProjectile(c, p) {
     c.globalCompositeOperation = 'source-over';
   }
   c.save(); c.translate(p.x, p.y); c.scale(vk, vk);
-  const ri = p.roll && ok('item_roller'), pk = p.bomb ? 'bomb' : w.kind === 'tsar' ? 'tsar' : w.id === 'v2' ? 'v2' : w.id === 'guided' ? 'missile' : w.rocket ? 'rocket' : 'shell', pi = !p.roll && p.dig === undefined && ok('proj_' + pk);
+  const ri = p.roll && ok('item_roller'), pk = p.bomb ? 'bomb' : p.bomblet ? 'bomblet' : w.kind === 'tsar' ? 'tsar' : w.id === 'v2' ? 'v2' : w.id === 'guided' ? 'missile' : w.rocket ? 'rocket' : PROJ_ART[w.kind] || 'shell', pi = !p.roll && p.dig === undefined && ok('proj_' + pk);
   if (ri) { c.rotate(p.spin || 0); c.drawImage(ri, -3.4, -3.4, 6.8, 6.8); }
-  else if (pi) { c.rotate(a); const L = (pk === 'shell' ? 6.5 : pk === 'tsar' ? 15 : pk === 'v2' ? 15 : 10.5) * (p.bomblet ? .7 : 1), H = L * pi.naturalHeight / pi.naturalWidth; c.drawImage(pi, -L / 2, -H / 2, L, H); }
+  else if (pi) { c.rotate(a); const L = (pk === 'shell' ? 6.5 : pk === 'tsar' ? 15 : pk === 'v2' ? 15 : pk === 'bomblet' ? 7 : pk === 'mole' || pk === 'bounce' ? 8.5 : 10.5) * (p.bomblet ? .7 : 1), H = L * pi.naturalHeight / pi.naturalWidth; c.drawImage(pi, -L / 2, -H / 2, L, H); }
   else if (p.roll) {
     c.rotate(p.spin || 0); c.fillStyle = '#23241f'; c.beginPath(); c.arc(0, 0, 2.2, 0, 7); c.fill();
     c.strokeStyle = '#111'; c.lineWidth = .5; for (let i = 0; i < 6; i++) { const q = i * 1.047; c.beginPath(); c.moveTo(Math.cos(q) * 2, Math.sin(q) * 2); c.lineTo(Math.cos(q) * 3.2, Math.sin(q) * 3.2); c.stroke(); }

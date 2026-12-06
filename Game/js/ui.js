@@ -63,6 +63,7 @@ const UI = {
     fb.addEventListener('pointerdown', e => { e.preventDefault(); if (canFire()) fb.classList.add('down'); });
     fb.addEventListener('pointerup', () => { if (fb.classList.contains('down')) { fb.classList.remove('down'); this.fireNow(); } });
     for (const ev of ['pointercancel', 'pointerleave']) fb.addEventListener(ev, () => fb.classList.remove('down'));
+    tap('oMore', () => { this.advOpen = !this.advOpen; this.renderSetup(); });
     tap('oTheme', () => { const ids = ['random', ...THEMES.map(t => t.id)]; this.cfg.theme = ids[(ids.indexOf(this.cfg.theme) + 1) % ids.length]; this.renderSetup(); });
 
     // Halte-Tasten
@@ -167,7 +168,8 @@ const UI = {
   syncSound() { $('mSound').textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS'); },
 
   toMenu() {
-    this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music('menu'); $('mResume').classList.toggle('hidden', !X.hasSave());
+    this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music('menu');
+    const sv = X.hasSave(); $('mResume').classList.toggle('hidden', !sv); $('mStart').textContent = sv ? 'NEUES GEFECHT' : 'GEFECHT STARTEN'; $('mStart').classList.toggle('primary', !sv);
     S.themeSeed = (Math.random() * 5) | 0;
     newMatch({ demo: true, rounds: 1e9, wind: 1, money: 0, theme: 'random',
       players: shuffle(TANKS.slice()).slice(0, 4).map((t, i) => ({ name: AI_NAMES[i], ai: 2, color: COLORS[i].hex, model: t.id })) });
@@ -193,6 +195,8 @@ const UI = {
     if (!(c.money >= 10000)) c.money = 50000;
     this.seg('oMoney', [25000, 50000, 100000], c.money, v => v / 1000 + 'K', v => c.money = v);
     const th = THEMES.find(t => t.id === c.theme); $('oTheme').textContent = th ? th.name.toUpperCase() : 'WECHSELND';
+    $('setup').classList.toggle('advOpen', !!this.advOpen); $('oMore').textContent = this.advOpen ? 'WENIGER REGELN ▴' : 'WEITERE REGELN ▾'; $('oMore').setAttribute('aria-expanded', String(!!this.advOpen));
+    $('oSum').textContent = ['Wind: ' + ['aus', 'Brise', 'Sturm'][c.wind], ['Reihum', 'Salve'][c.sync | 0], 'Arsenal: ' + ['Depot', 'alles'][c.unlimited | 0], 'Grenze: ' + ['offen', 'Prallwand', 'Umlauf', 'Beton', 'Zufall'][c.walls | 0], 'Ereignisse ' + (c.events === 0 ? 'aus' : 'an')].join(' · ');
     const list = $('plist'); list.innerHTML = '';
     c.players.slice(0, c.count).forEach((p, i) => {
       const row = document.createElement('div'); row.className = 'prow';
@@ -239,7 +243,9 @@ const UI = {
 
   /* ----- Gefecht ----- */
   banner(txt, ms = 1700) { const b = $('banner'); b.textContent = txt; b.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => b.classList.remove('on'), ms); },
-  onRoundStart() { if (S.demo) return; this.last = {}; this.banner(`RUNDE ${S.round} / ${S.rounds} · ${S.theme.name.toUpperCase()}` + ((S.cfg.walls | 0) === 4 ? ' · ' + WALL_NAMES[S.walls].toUpperCase() : ''), 1600); },
+  /* Ereignismeldung: Titel und ein Satz, was das für den Spieler bedeutet */
+  notice(title, text, ms = 4200) { $('nTitle').textContent = title; $('nText').textContent = text; const n = $('notice'); n.classList.add('on'); clearTimeout(this.nt); this.nt = setTimeout(() => n.classList.remove('on'), ms); },
+  onRoundStart() { if (S.demo) return; this.last = {}; $('notice').classList.remove('on'); this.banner(`RUNDE ${S.round} / ${S.rounds} · ${S.theme.name.toUpperCase()}` + ((S.cfg.walls | 0) === 4 ? ' · ' + WALL_NAMES[S.walls].toUpperCase() : ''), 1600); },
   onTurn(p) {
     if (S.demo) return;
     this.held = {}; this.drag = null; $('armory').classList.add('hidden');

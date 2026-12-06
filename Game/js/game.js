@@ -24,7 +24,7 @@ function newMatch(cfg, defer) {
   S.cfg = cfg; S.demo = !!cfg.demo; S.round = 0; S.rounds = cfg.rounds;
   S.players = cfg.players.map((p, i) => ({
     id: i, name: p.name, por: p.por === undefined ? i % 8 : p.por, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
-    money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: {},
+    money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: { fuel: 50 },
   }));
   if (S.demo) S.players.forEach(p => Object.assign(p.inv, { he88: 9, katjuscha: 3, napalm: 3, cluster: 3, v2: 2, airstrike: 2, roller: 3, bunker: 3, hail: 2 }));
   if (defer) {                                              // erst ins Depot, dann die erste Runde

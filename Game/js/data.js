@@ -33,25 +33,39 @@ const TANKS = [
 
 /* Munition & Ausrüstung. kind steuert das Verhalten. */
 const WEAPON_LIST = [
-  { id: 'he75', name: 'Sprenggranate 7,5 cm', desc: 'Standardmunition. Unbegrenzt.', price: 0, qty: Infinity, kind: 'he', r: 20, dmg: 32 },
-  { id: 'he88', name: '8,8-cm-Granate', desc: 'Mehr Wucht, größerer Krater.', price: 600, qty: 5, kind: 'he', r: 30, dmg: 50 },
-  { id: 'roller', name: 'Rollmine', desc: 'Rollt hangabwärts ins Ziel.', price: 1000, qty: 3, kind: 'roller', r: 26, dmg: 48 },
-  { id: 'bounce', name: 'Springgranate', desc: 'Springt nach dem Einschlag weiter – drei Detonationen.', price: 1300, qty: 2, kind: 'bounce', r: 18, dmg: 28 },
-  { id: 'bunker', name: 'Bunkerbrecher', desc: 'Bohrt sich ein, zündet in der Tiefe.', price: 1400, qty: 3, kind: 'bunker', r: 27, dmg: 60 },
-  { id: 'katjuscha', name: 'Katjuscha-Salve', desc: 'Fünf Raketen in schneller Folge.', price: 1500, qty: 2, kind: 'he', r: 16, dmg: 22, salvo: 5, rocket: true },
-  { id: 'napalm', name: 'Napalm', desc: 'Brennt und fließt in jede Senke.', price: 1600, qty: 2, kind: 'napalm', r: 10, dmg: 0 },
-  { id: 'cluster', name: 'Streubombe', desc: 'Zerlegt sich am Scheitelpunkt.', price: 1800, qty: 2, kind: 'cluster', r: 15, dmg: 24 },
-  { id: 'v2', name: 'V2-Rakete', desc: 'Schwerer Gefechtskopf.', price: 2500, qty: 1, kind: 'he', r: 50, dmg: 90, rocket: true, big: true },
-  { id: 'guided', name: 'Lenkflugkörper', desc: 'Sucht im Sinkflug das nächste Ziel.', price: 2200, qty: 1, kind: 'he', r: 26, dmg: 55, rocket: true, guided: true },
-  { id: 'laser', name: 'Hochenergielaser', desc: 'Gerader Strahl, brennt durch Gelände. Ladung = Reichweite.', price: 2000, qty: 2, kind: 'laser', r: 3, dmg: 42, noAI: true },
-  { id: 'airstrike', name: 'Luftschlag', desc: 'Rauchmarkierung ruft Jagdbomber.', price: 3000, qty: 1, kind: 'airstrike', r: 20, dmg: 34 },
-  { id: 'tsar', name: 'Zar-Bombe', desc: 'AN602. Geh in Deckung.', price: 9000, qty: 1, kind: 'tsar', r: 120, dmg: 220, big: true },
-  { id: 'dirt', name: 'Erdwall', desc: 'Schüttet Deckung auf.', price: 400, qty: 3, kind: 'dirt', r: 30, dmg: 0 },
-  { id: 'clear', name: 'Räumladung', desc: 'Sprengt Gelände weg. Kein Schaden.', price: 500, qty: 3, kind: 'clear', r: 44, dmg: 0, noAI: true },
-  { id: 'repair', name: 'Feldreparatur', desc: '+40 Panzerung. Kostet keinen Zug.', price: 900, qty: 1, kind: 'item' },
-  { id: 'shield', name: 'Reaktivpanzerung', desc: 'Schluckt 60 Schaden. Kostet keinen Zug.', price: 1200, qty: 1, kind: 'item' },
-  { id: 'chute', name: 'Fallschirm', desc: 'Verhindert Sturzschaden (automatisch).', price: 500, qty: 2, kind: 'passive' },
-  { id: 'fuel', name: 'Treibstoff', desc: '40 Einheiten Diesel zum Verlegen.', price: 400, qty: 40, kind: 'passive' },
+  { id: 'he75', name: 'Sprenggranate 7,5 cm', desc: 'Standardmunition. Unbegrenzt.', price: 0, qty: Infinity, kind: 'he', r: 14, dmg: 1 },
+  { id: 'he88', name: '8,8-cm-Granate', desc: 'Mehr Wucht, größerer Krater.', price: 8000, qty: 1, kind: 'he', r: 30, dmg: 50 },
+  { id: 'roller1', icon: 'roller', tier: 1, name: 'Leichte Rollmine', desc: 'Rollt hangabwärts ins Ziel. Kleine Ladung.', price: 7000, qty: 1, kind: 'roller', r: 15, dmg: 1 },
+  { id: 'roller', tier: 2, name: 'Rollmine', desc: 'Rollt hangabwärts ins Ziel.', price: 13000, qty: 1, kind: 'roller', r: 30, dmg: 1 },
+  { id: 'roller3', icon: 'roller', tier: 3, name: 'Schwere Rollmine', desc: 'Rollt hangabwärts ins Ziel. Riesiger Krater.', price: 20000, qty: 1, kind: 'roller', r: 52, dmg: 1 },
+  { id: 'bounce', name: 'Springgranate', desc: 'Springt nach dem Einschlag weiter – drei Detonationen.', price: 12000, qty: 1, kind: 'bounce', r: 18, dmg: 28 },
+  { id: 'bunker', name: 'Bunkerbrecher', desc: 'Bohrt sich ein, zündet in der Tiefe.', price: 10000, qty: 1, kind: 'bunker', r: 27, dmg: 60 },
+  { id: 'katjuscha', name: 'Katjuscha-Salve', desc: 'Fünf Raketen in schneller Folge.', price: 18000, qty: 1, kind: 'he', r: 16, dmg: 22, salvo: 5, rocket: true },
+  { id: 'napalm', tier: 1, name: 'Napalm', desc: 'Brennt und fließt in jede Senke.', price: 10000, qty: 1, kind: 'napalm', r: 10, dmg: 0, vol: 1300 },
+  { id: 'napalm2', icon: 'napalm', tier: 2, name: 'Heißes Napalm', desc: 'Dreifache Menge – flutet ganze Täler.', price: 20000, qty: 1, kind: 'napalm', r: 12, dmg: 0, vol: 3600 },
+  { id: 'cluster', tier: 1, name: 'Streubombe', desc: 'Zerlegt sich am Scheitelpunkt in fünf Sprengköpfe.', price: 35000, qty: 1, kind: 'cluster', r: 16, dmg: 1, subs: 5 },
+  { id: 'cluster2', icon: 'cluster', tier: 2, name: 'Schwere Streubombe', desc: 'Neun schwere Sprengköpfe aus dem Scheitelpunkt.', price: 90000, qty: 1, kind: 'cluster', r: 30, dmg: 1, subs: 9 },
+  { id: 'v2', name: 'V2-Rakete', desc: 'Schwerer Gefechtskopf.', price: 20000, qty: 1, kind: 'he', r: 50, dmg: 90, rocket: true, big: true },
+  { id: 'guided', name: 'Lenkflugkörper', desc: 'Sucht im Sinkflug das nächste Ziel.', price: 22000, qty: 1, kind: 'he', r: 26, dmg: 55, rocket: true, guided: true },
+  { id: 'laser', name: 'Hochenergielaser', desc: 'Gerader Strahl, brennt durch Gelände. Ladung = Reichweite.', price: 25000, qty: 1, kind: 'laser', r: 3, dmg: 88, noAI: true },
+  { id: 'hail', tier: 1, name: 'Splitterhagel', desc: 'Schleudert beim Einschlag sechs Sprengsätze in alle Richtungen.', price: 30000, qty: 1, kind: 'hail', r: 20, dmg: 1, subs: 6, subR: 15 },
+  { id: 'hail2', icon: 'hail', tier: 2, name: 'Schwerer Splitterhagel', desc: 'Zehn schwere Sprengsätze in alle Richtungen.', price: 50000, qty: 1, kind: 'hail', r: 28, dmg: 1, subs: 10, subR: 24 },
+  { id: 'ring', name: 'Rundumschlag', desc: 'Wachsende Druckwelle um den eigenen Panzer. Fester Radius, kein Eigenschaden.', price: 30000, qty: 1, kind: 'ring', r: 72, dmg: 1, noAI: true },
+  { id: 'airstrike', name: 'Luftschlag', desc: 'Rauchmarkierung ruft Jagdbomber.', price: 28000, qty: 1, kind: 'airstrike', r: 20, dmg: 34 },
+  { id: 'tsar', name: 'Zar-Bombe', desc: 'AN602. Geh in Deckung.', price: 45000, qty: 1, kind: 'tsar', r: 120, dmg: 220, big: true },
+  { id: 'dirt', name: 'Erdwall', desc: 'Schüttet Deckung auf.', price: 5000, qty: 1, kind: 'dirt', r: 30, dmg: 0 },
+  { id: 'clear', name: 'Räumladung', desc: 'Sprengt Gelände weg. Kein Schaden.', price: 4000, qty: 1, kind: 'clear', r: 44, dmg: 0, noAI: true },
+  { id: 'mole1', icon: 'mole', tier: 1, name: 'Kleine Wühlmaus', desc: 'Bohrköpfe fräsen kurze Gräben ins Gelände.', price: 2000, qty: 1, kind: 'mole', r: 5, dmg: 0, dig: .55, noAI: true },
+  { id: 'mole', tier: 2, name: 'Wühlmaus', desc: 'Vier Bohrköpfe fräsen Gräben ins Gelände – Stellungen sacken ab.', price: 4000, qty: 1, kind: 'mole', r: 5, dmg: 0, dig: 1, noAI: true },
+  { id: 'mole3', icon: 'mole', tier: 3, name: 'Große Wühlmaus', desc: 'Lange, tiefe Gräben nach beiden Seiten.', price: 6000, qty: 1, kind: 'mole', r: 5, dmg: 0, dig: 1.8, noAI: true },
+  { id: 'repair', name: 'Feldreparatur', desc: '+10 Panzerung und damit +10 Höchstladung. Kostet keinen Zug.', price: 4500, qty: 1, kind: 'item' },
+  { id: 'shield', tier: 1, name: 'Reaktivpanzerung', desc: 'Schluckt 90 % jedes Treffers, bis 100 Punkte verbraucht sind.', price: 20000, qty: 1, kind: 'item', frac: .9, cap: 100 },
+  { id: 'shield2', tier: 2, name: 'Verbundpanzerung', desc: 'Schluckt 95 % jedes Treffers, bis 200 Punkte verbraucht sind.', price: 27000, qty: 1, kind: 'item', frac: .95, cap: 200 },
+  { id: 'shield3', icon: 'shield2', tier: 3, name: 'Keramikpanzerung', desc: 'Schluckt 99 % jedes Treffers, bis 300 Punkte verbraucht sind.', price: 35000, qty: 1, kind: 'item', frac: .99, cap: 300 },
+  { id: 'drone', name: 'Abfangdrohne', desc: 'Schwebt über dem Panzer und fängt das nächste anfliegende Geschoss ab.', price: 18000, qty: 1, kind: 'item' },
+  { id: 'auto', name: 'Gefechtsautomatik', desc: 'Legt Panzerung und Drohne schon bei Rundenbeginn an – ehe der erste Schuss fällt.', price: 5000, qty: 1, kind: 'passive' },
+  { id: 'chute', name: 'Fallschirm', desc: 'Verhindert Sturzschaden. Antippen schaltet ihn ein oder aus.', price: 2000, qty: 1, kind: 'toggle' },
+  { id: 'fuel', name: 'Treibstoff', desc: '100 Einheiten Diesel zum Verlegen.', price: 10000, qty: 100, kind: 'passive' },
 ];
 const WEAPONS = {};
 WEAPON_LIST.forEach(w => WEAPONS[w.id] = w);
@@ -67,9 +81,16 @@ const THEMES = [
     soil: ['#3a3a33', '#28281f', '#141410'], top: '#444638', grass: '#2a3a26', grassHi: '#4d6a44', props: ['pine', 'hedgehog', 'wire', 'pole', 'hedgehog'], rough: 1, night: true, skyline: true },
   { id: 'city', name: 'Trümmerstadt', soilTex: 'rubble', horizon: 470, sky: ['#3b3d4f', '#a2705a', '#f0b56a'], sun: { x: .4, y: 150, r: 22, c: '#ffd9a0' }, far: ['#6b5049', '#3f3033'], cloud: '#d9a98a',
     soil: ['#5e554c', '#403a34', '#221f1c'], top: '#6f665b', grass: '#4a4640', grassHi: '#8a8273', props: ['ruin', 'ruin', 'hedgehog', 'wire', 'pole'], rough: 1.1, skyline: true },
+  { id: 'alps', name: 'Hochgebirge', soilTex: 'rock', horizon: 470, sky: ['#5d8fc4', '#a9c4dc', '#dfe8ee'], sun: { x: .25, y: 55, r: 14, c: '#ffffff' }, far: ['#8a9aa8', '#5f6f7c'], cloud: '#f2f5f7',
+    soil: ['#7d7a72', '#55524c', '#2c2a27'], top: '#8b8778', grass: '#6f7a52', grassHi: '#e8ecee', props: ['fir', 'fir', 'boulder', 'bunker', 'teeth'], rough: 1.25 },
+  { id: 'jungle', name: 'Dschungel', soilTex: 'mud', horizon: 470, sky: ['#b9b56a', '#d8d39a', '#e9e3b4'], sun: { x: .6, y: 70, r: 16, c: '#fff6c8' }, far: ['#6f8a5a', '#4a6340'], cloud: '#eee9c4',
+    soil: ['#7a3f2c', '#57291d', '#2c1510'], top: '#5c4a2c', grass: '#3f6a2a', grassHi: '#7fae46', props: ['jungletree', 'banana', 'banana', 'tower', 'sandbag'], rough: 1 },
+  { id: 'coast', name: 'Küste', soilTex: 'sand', horizon: 470, sky: ['#4a5058', '#7d848a', '#b4b8b6'], sun: { x: .3, y: 90, r: 14, c: '#e8ecec' }, far: ['#7a7f80', '#5a5f60'], cloud: '#aeb3b5',
+    soil: ['#b59a6c', '#8a7350', '#4f412c'], top: '#b8a47c', grass: '#a89a72', grassHi: '#d8ccA4', props: ['bunker', 'teeth', 'teeth', 'sandbag', 'hedgehog', 'wire'], rough: .6 },
 ];
 
 const AI_NAMES = ['Eisenfaust', 'Wüstenfuchs', 'Stahlwolf', 'Donnerkeil', 'Bulldogge', 'Nordwind', 'Feldmarschall', 'Hammer'];
 const TAUNT_FIRE = ['Feuer frei!', 'Post für dich!', 'Kopf einziehen!', 'Gruß aus der Heimat!', 'Das wird teuer!', 'Nimm das!', 'Jetzt wird’s laut!', 'Zielwasser getrunken!'];
 const TAUNT_DIE = ['Nicht mein Tag …', 'Autsch.', 'Das gibt Revanche!', 'Wer hat das erlaubt?', 'Sagt meiner Werkstatt Bescheid …', 'Ich war’s nicht!', 'Rückzug!'];
+const WALL_NAMES = ['Offen', 'Prallwand', 'Umlauf', 'Beton', 'Zufall'];
 const AI_LEVELS = ['Mensch', 'KI · Rekrut', 'KI · Veteran', 'KI · Elite'];

@@ -14,14 +14,19 @@ zerstörbares Gelände, Wind, Sold und Depot zwischen den Runden. Entwickelt fü
 ## Starten
 
 - **iPhone / Simulator:** `ios/BrawlTank.xcodeproj` in Xcode öffnen, unter *Signing & Capabilities* das eigene Team wählen, auf ein iPhone 15 Pro ausführen.
+- **iPhone-Safari über GitHub Pages:** im Repo unter *Settings → Pages* „Deploy from a branch“, Standard-Branch, Ordner `/ (root)` wählen. Danach läuft das Spiel unter `https://sebdesignco.github.io/BrawlTank/`; über *Teilen → Zum Home-Bildschirm* startet es im Vollbild.
 - **Browser:** `Game/index.html` öffnen (Pfeiltasten = Winkel/Ladung, A/D = fahren, Leertaste = Feuer, Mausrad = Zoom).
 
 ## Spielinhalte
 
 - Panzer: Leopard 2, M1 Abrams, T-34/85, Tiger I, M4 Sherman, Challenger 2, T-72, Panther
-- Munition: Sprenggranate 7,5 cm, 8,8-cm-Granate, Rollmine, Bunkerbrecher, Katjuscha-Salve, Napalm, Streubombe, V2-Rakete, Luftschlag, Zar-Bombe, Erdwall
-- Ausrüstung: Feldreparatur, Reaktivpanzerung, Fallschirm, Treibstoff
-- Schauplätze: Steppe, Winter, Wüste, Nachtgefecht, Trümmerstadt
+- Munition: Sprenggranate 7,5 cm, 8,8-cm-Granate, Rollmine (3 Stufen), Springgranate, Bunkerbrecher, Katjuscha-Salve, Napalm (2 Stufen), Streubombe (2 Stufen), V2-Rakete, Lenkflugkörper, Hochenergielaser, Splitterhagel (2 Stufen), Rundumschlag, Luftschlag, Zar-Bombe, Erdwall, Räumladung, Wühlmaus (3 Stufen)
+- Ausrüstung: Feldreparatur, Reaktiv-/Verbund-/Keramikpanzerung, Abfangdrohne, Gefechtsautomatik, Fallschirm (schaltbar), Treibstoff
+- Schadensmodell: Volltreffer zerstört, sonst linearer Abfall bis zum Rand des Feuerballs; Panzerung = größte Treibladung, unter 20 zerstört; Schutzpanzerungen schlucken 90/95/99 % je Treffer
+- Geld: 100 Sold je Schadenspunkt, Kopfgeld 10.000–30.000 je KI-Stufe bzw. 40.000 für Menschen, Eigentor −10.000; kein Rundenbonus, keine Zinsen. Startkapital 25.000 / 50.000 / 100.000, jeder Kauf ist ein Stück
+- Spielregeln zum Einstellen: Zugfolge (reihum / Salve), Feldgrenze (offen, Prallwand, Umlauf, Beton, Zufall), Wind (Stärke, Wechsel je Zug oder je Runde), Arsenal (Depot mit Sold oder alles an Bord), Flugbahnen zeigen (an/aus), Zeitraffer 1×/2×/4×
+- Schauplätze: Steppe, Winter, Wüste, Nachtgefecht, Trümmerstadt, Hochgebirge, Dschungel, Küste
+- Gemalte Bilder für Munition, Ausrüstung, Geschosse, Wracks, Panzerungs-Aufsätze und Kommandanten-Porträts (in der Aufstellung antippen zum Wechseln)
 - KI in drei Stufen: Rekrut, Veteran, Elite
 
 ## Im Browser spielen (Safari)

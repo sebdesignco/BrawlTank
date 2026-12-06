@@ -16,10 +16,16 @@ function poly(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let 
 function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
 /* ---------- Assets ---------- */
+const ITEM_ART = ['repair', 'shield', 'shield2', 'shield3', 'drone', 'auto', 'chute', 'fuel', 'he75', 'he88', 'roller', 'bounce', 'bunker', 'katjuscha', 'napalm', 'cluster', 'v2', 'guided', 'laser', 'hail', 'ring', 'airstrike', 'tsar', 'dirt', 'clear', 'mole'];
+const ok = k => IMG[k] && IMG[k].naturalWidth ? IMG[k] : null;
 function loadAssets(onProgress) {
   const files = { plane: 'plane.png', keyart: 'keyart.jpg', fx_boom: 'fx_boom.webp', fx_nuke: 'fx_nuke.webp' };
   for (const t of TANKS) { files['tank_' + t.id] = `tank_${t.id}.png`; files['gun_' + t.id] = `tank_${t.id}_gun.png`; }
   for (const n of Object.keys(SPRITE_META.props)) files['prop_' + n] = `prop_${n}.png`;
+  for (const n of ITEM_ART) files['item_' + n] = `item_${n}.png`;
+  for (const t of TANKS) files['wreck_' + t.id] = `wreck_${t.id}.png`;
+  for (const n of ['shell', 'rocket', 'missile', 'v2', 'bomb', 'tsar']) files['proj_' + n] = `proj_${n}.png`;
+  for (let i = 1; i <= 3; i++) files['armor_' + i] = `armor_${i}.png`;
   for (const th of THEMES) { files['bg_' + th.id] = `bg_${th.id}.jpg`; files['soil_' + th.soilTex] = `soil_${th.soilTex}.jpg`; }
   const keys = Object.keys(files); let done = 0;
   return Promise.all(keys.map(k => new Promise(res => {
@@ -55,8 +61,12 @@ function drawTank(c, p) {
   const m = p.model, dead = !p.alive, f = p.angle > 90 ? -1 : 1, pl = pivotLocal(m), { s, u } = tankMeta(m);
   c.save(); c.translate(p.x + (p.dying ? rnd(-.6, .6) : 0), p.y); c.rotate(p.tilt);
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0, .4, m.L * .56, 1.6, 0, 0, 7); c.fill();
+  const wr = dead && ok('wreck_' + m.id);
+  if (wr) { c.scale(f, 1); const wh = s.w * u * wr.naturalHeight / wr.naturalWidth; c.drawImage(wr, -s.w * u / 2, -wh + SINK, s.w * u, wh); c.restore(); return; }
   c.save(); c.translate(f * pl.x, pl.y); c.rotate(-(dead ? rad(f > 0 ? -9 : 189) : rad(p.angle)) - p.tilt); drawGun(c, m, p.color, p.recoil, dead, f < 0); c.restore();
   c.scale(f, 1); c.drawImage(tinted('tank_' + m.id, p.color, dead), -s.w * u / 2, -s.h * u + SINK, s.w * u, s.h * u);
+  const ar = !dead && p.shield > 0 && ok('armor_' + (p.shFrac >= .99 ? 3 : p.shFrac >= .95 ? 2 : 1));
+  if (ar) { const aw = m.L * .7, ah = aw * ar.naturalHeight / ar.naturalWidth; c.drawImage(ar, -aw / 2, -s.h * u * .36 - ah / 2 + SINK, aw, ah); }
   if (!dead) {                                           // Wimpel in Spielerfarbe
     const ax = -m.L * .36, ay = -s.h * u + SINK + 1;
     c.strokeStyle = '#161614'; c.lineWidth = .22; c.beginPath(); c.moveTo(ax, ay + 4); c.lineTo(ax - .6, ay - 7); c.stroke();
@@ -67,10 +77,12 @@ function drawTank(c, p) {
   if (dead) return;
   if (p.shield > 0) {
     const a = .4 + .18 * Math.sin(S.time * 5);
-    c.strokeStyle = `rgba(255,212,92,${a})`; c.lineWidth = .9; c.setLineDash([2.4, 1.4]);
+    c.strokeStyle = `rgba(255,212,92,${a * .7})`; c.lineWidth = .6; c.setLineDash([2.4, 1.4]);
     c.beginPath(); c.ellipse(p.x, p.y - 6, 21, 15, 0, Math.PI, 0); c.stroke(); c.setLineDash([]);
   }
-  if (p.chuting && p.falling) {
+  const ch = p.chuting && p.falling && ok('item_chute');
+  if (ch) c.drawImage(ch, p.x - 17, p.y - 45, 34, 34);
+  else if (p.chuting && p.falling) {
     c.strokeStyle = 'rgba(30,30,30,.7)'; c.lineWidth = .2;
     for (const dx of [-13, -5, 5, 13]) { c.beginPath(); c.moveTo(p.x + dx * .3, p.y - 12); c.lineTo(p.x + dx, p.y - 34); c.stroke(); }
     c.fillStyle = '#e8e2cf'; c.beginPath(); c.moveTo(p.x - 14, p.y - 34); c.bezierCurveTo(p.x - 12, p.y - 50, p.x + 12, p.y - 50, p.x + 14, p.y - 34); c.closePath(); c.fill();
@@ -173,7 +185,7 @@ function drawProp(c, pr) {
   c.save(); c.translate(pr.x, pr.y + pr.sink * pr.s); if (pr.flip) c.scale(-1, 1);
   c.drawImage(im, -wU / 2, -hU, wU, hU); c.restore();
 }
-const PROP_SIZE = { pine: [34, 2], bare: [26, 2], palm: [30, 1.5], pole: [30, 2], hedgehog: [9, 1.2], wire: [9, 1], ruin: [20, 1.5], rock: [9, 2] };
+const PROP_SIZE = { fir: [36, 2], jungletree: [34, 2], banana: [20, 1.5], tower: [30, 1.5], bunker: [13, 2], teeth: [8, 1.5], sandbag: [6, 1.2], boulder: [10, 2], pine: [34, 2], bare: [26, 2], palm: [30, 1.5], pole: [30, 2], hedgehog: [9, 1.2], wire: [9, 1], ruin: [20, 1.5], rock: [9, 2] };
 
 /* ---------- Geschosse ---------- */
 function drawLiquid(c) {
@@ -196,13 +208,26 @@ function drawLiquid(c) {
   }
 }
 function drawWalls(c) {
-  const wl = S.cfg && S.cfg.walls | 0; if (!wl) return;
-  c.save(); c.strokeStyle = wl === 1 ? 'rgba(242,193,78,.7)' : 'rgba(120,200,255,.7)'; c.lineWidth = 1.4; c.setLineDash(wl === 1 ? [] : [5, 5]);
+  const wl = S.walls | 0; if (!wl) return;
+  c.save(); c.strokeStyle = wl === 1 ? 'rgba(242,193,78,.7)' : wl === 3 ? 'rgba(205,205,198,.9)' : 'rgba(120,200,255,.7)'; c.lineWidth = wl === 3 ? 3 : 1.4; c.setLineDash(wl === 2 ? [5, 5] : []);
   for (const x of [.7, S.W - .7]) { c.beginPath(); c.moveTo(x, CAM.top); c.lineTo(x, groundAt(x)); c.stroke(); }
   c.restore();
 }
 const visK = () => clamp(1.15 / CAM.z, 1, 3.4);                // Geschosse bleiben auch herausgezoomt erkennbar
+function drawDrone(c, t) {
+  const d = t.drone, k = visK(), on = (S.time * 4 + t.id) % 1 < .5;
+  c.save(); c.translate(d.x, d.y); c.scale(k * 1.5, k * 1.5);
+  const di = ok('item_drone');
+  if (di) { c.drawImage(di, -5.5, -5.5, 11, 11); if (d.hunt || on) { c.fillStyle = '#ff5038'; c.beginPath(); c.arc(.2, 1.9, .7, 0, 7); c.fill(); } c.restore(); return; }
+  c.strokeStyle = '#1b1d1e'; c.lineWidth = .7; c.lineCap = 'round'; c.beginPath(); c.moveTo(-5, -.6); c.lineTo(5, -.6); c.stroke();
+  c.fillStyle = '#3a4045'; rrect(c, -2.6, -1.4, 5.2, 2.8, 1.2); c.fill();
+  c.fillStyle = d.hunt || on ? '#ff5038' : t.color; c.beginPath(); c.arc(0, .9, .8, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(210,225,235,.6)'; c.lineWidth = .35; const rw = 3.4 * Math.abs(Math.sin(S.time * 40 + t.id));
+  for (const x of [-5, 5]) { c.beginPath(); c.moveTo(x - rw, -1.6); c.lineTo(x + rw, -1.6); c.stroke(); }
+  c.restore();
+}
 function drawProjectile(c, p) {
+  if (p.mole !== undefined) return;
   const w = p.w, a = Math.atan2(p.vy, p.vx), vk = visK() * (p.bomblet ? .8 : 1);
   if (p.dig === undefined && !p.roll) {
     const t = p.tail, n = t ? t.length : 0;
@@ -217,7 +242,10 @@ function drawProjectile(c, p) {
     c.globalCompositeOperation = 'source-over';
   }
   c.save(); c.translate(p.x, p.y); c.scale(vk, vk);
-  if (p.roll) {
+  const ri = p.roll && ok('item_roller'), pk = p.bomb ? 'bomb' : w.kind === 'tsar' ? 'tsar' : w.id === 'v2' ? 'v2' : w.id === 'guided' ? 'missile' : w.rocket ? 'rocket' : 'shell', pi = !p.roll && p.dig === undefined && ok('proj_' + pk);
+  if (ri) { c.rotate(p.spin || 0); c.drawImage(ri, -3.4, -3.4, 6.8, 6.8); }
+  else if (pi) { c.rotate(a); const L = (pk === 'shell' ? 6.5 : pk === 'tsar' ? 15 : pk === 'v2' ? 15 : 10.5) * (p.bomblet ? .7 : 1), H = L * pi.naturalHeight / pi.naturalWidth; c.drawImage(pi, -L / 2, -H / 2, L, H); }
+  else if (p.roll) {
     c.rotate(p.spin || 0); c.fillStyle = '#23241f'; c.beginPath(); c.arc(0, 0, 2.2, 0, 7); c.fill();
     c.strokeStyle = '#111'; c.lineWidth = .5; for (let i = 0; i < 6; i++) { const q = i * 1.047; c.beginPath(); c.moveTo(Math.cos(q) * 2, Math.sin(q) * 2); c.lineTo(Math.cos(q) * 3.2, Math.sin(q) * 3.2); c.stroke(); }
     c.fillStyle = '#d33'; c.beginPath(); c.arc(0, 0, .6, 0, 7); c.fill();
@@ -276,8 +304,10 @@ function render() {
   c.lineJoin = 'round'; terrPath(c, a, b); c.strokeStyle = rgba(th.grassHi, .9); c.lineWidth = .8; c.stroke();
 
   for (const p of S.players) if (p.alive) drawTank(c, p);
+  for (const p of S.players) if (p.alive && p.drone) drawDrone(c, p);
   drawLiquid(c);
   drawWalls(c);
+  if (S.traces && S.traces.length) drawTraces(c);
   for (const p of S.projectiles) drawProjectile(c, p);
   drawFx(c);
   drawParticles(c);
@@ -356,6 +386,15 @@ function drawParticles(c) {
 }
 
 const FONT = '"DIN Condensed","Avenir Next Condensed","Arial Narrow",sans-serif';
+function drawTraces(c) {
+  const k = Math.min(2.6, 1 / CAM.z); c.save(); c.lineWidth = .55 * k; c.lineJoin = 'round'; c.globalAlpha = .8;
+  for (const tr of S.traces) {
+    const t = tr.pts; c.strokeStyle = tr.c; c.beginPath(); let pen = false;
+    for (let i = 0; i < t.length; i++) { if (t[i] === null) { pen = false; continue; } pen ? c.lineTo(t[i], t[i + 1]) : c.moveTo(t[i], t[i + 1]); pen = true; i++; }
+    c.stroke();
+  }
+  c.restore();
+}
 function drawOverlays(c) {
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   const k = Math.min(2.6, 1 / CAM.z);                    // Beschriftung bleibt beim Herauszoomen lesbar
@@ -365,20 +404,18 @@ function drawOverlays(c) {
     c.font = `bold ${6 * k}px ${FONT}`; c.lineJoin = 'round'; c.lineWidth = .55 * k; c.strokeStyle = 'rgba(0,0,0,.9)'; c.strokeText(p.name.toUpperCase(), p.x, y); c.fillStyle = cur ? '#fff' : 'rgba(255,255,255,.85)'; c.fillText(p.name.toUpperCase(), p.x, y);
     c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(p.x - 10.5 * k, y + 1.5 * k, 21 * k, 2.6 * k);
     c.fillStyle = p.hp > 50 ? '#6fd24f' : p.hp > 25 ? '#e8b730' : '#e24b35'; c.fillRect(p.x - 10 * k, y + 2 * k, 20 * k * p.hp / 100, 1.6 * k);
-    if (p.shield > 0) { c.fillStyle = '#ffd45c'; c.fillRect(p.x - 10 * k, y + 3.4 * k, 20 * k * Math.min(1, p.shield / 60), .5 * k); }
+    if (p.shield > 0) { c.fillStyle = '#ffd45c'; c.fillRect(p.x - 10 * k, y + 3.4 * k, 20 * k * Math.min(1, p.shield / (p.shMax || 100)), .5 * k); }
     if (cur) { const b = Math.sin(S.time * 6) * 1.5; c.fillStyle = p.color; c.strokeStyle = '#fff'; c.lineWidth = .5 * k; poly(c, [[p.x - 3.5 * k, y - 13 * k + b], [p.x + 3.5 * k, y - 13 * k + b], [p.x, y - 8 * k + b]]); c.fill(); c.stroke(); }
   }
   const p = S.cur;                                          // Zielhilfe für menschliche Spieler
   if (p && S.phase === 'aim' && !p.ai) {
     const m = muzzlePos(p), a = rad(p.angle), v = p.power * VEL_K; let x = m.x, y = m.y, vx = Math.cos(a) * v, vy = -Math.sin(a) * v;
-    const tr = p.trace;                                     // letzte eigene Flugbahn als Einschießhilfe
-    if (tr && tr.length > 3) {
-      c.save(); c.setLineDash([2.2 * k, 2.6 * k]); c.lineWidth = .7 * k; c.strokeStyle = 'rgba(255,225,150,.55)'; c.beginPath(); let pen = false;
-      for (let i = 0; i < tr.length; i++) { if (tr[i] === null) { pen = false; continue; } pen ? c.lineTo(tr[i], tr[i + 1]) : c.moveTo(tr[i], tr[i + 1]); pen = true; i++; }
-      c.stroke(); c.restore();
+    const lz = WEAPONS[p.weapon].kind === 'laser', ring = WEAPONS[p.weapon].kind === 'ring';
+    if (ring) {                                             // Rundumschlag: Wirkradius statt Flugbahn
+      c.save(); c.setLineDash([3 * k, 3 * k]); c.lineDashOffset = -S.time * 14; c.lineWidth = 1 * k; c.strokeStyle = 'rgba(255,225,150,.9)';
+      c.beginPath(); c.arc(p.x, p.y - 5, WEAPONS.ring.r, 0, 7); c.stroke(); c.fillStyle = 'rgba(255,190,70,.1)'; c.fill(); c.restore();
     }
-    const lz = WEAPONS[p.weapon].kind === 'laser';
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 12 && !ring; i++) {
       if (lz) { x += Math.cos(a) * 9; y -= Math.sin(a) * 9; } else for (let j = 0; j < 2; j++) { vy += GRAV / 60; x += vx / 60; y += vy / 60; }
       const rr = (1.7 - i * .07) * k; c.fillStyle = `rgba(0,0,0,${.45 - i * .03})`; c.beginPath(); c.arc(x, y, rr + .5 * k, 0, 7); c.fill();
       c.fillStyle = `rgba(255,${245 - i * 4},${200 - i * 8},${.95 - i * .06})`; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill();
@@ -427,7 +464,9 @@ function drawMinimap(c) {
 
 /* ---------- Symbole für Munition ---------- */
 function drawIcon(cnv, id) {
-  const c = cnv.getContext('2d'), s = cnv.width / 24; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, 24, 24);
+  const c = cnv.getContext('2d'), s = cnv.width / 24, wd = WEAPONS[id] || {}, art = ok('item_' + id) || ok('item_' + (wd.icon || id)); id = wd.icon || id; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, 24, 24);
+  if (art) { c.imageSmoothingQuality = 'high'; c.drawImage(art, 1, 1, 22, 22); }
+  else {
   c.lineCap = 'round'; c.lineJoin = 'round';
   const shell = (col, tip, k = 1) => { c.save(); c.translate(12, 12); c.rotate(-.7); c.scale(k, k); c.fillStyle = col; rrect(c, -8, -3, 11, 6, 1); c.fill(); c.fillStyle = tip; c.beginPath(); c.moveTo(3, -3); c.quadraticCurveTo(9, -2.6, 10, 0); c.quadraticCurveTo(9, 2.6, 3, 3); c.fill(); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(-8, -3, 2, 6); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(-6, -2.4, 12, 1); c.restore(); };
   const rocket = (col, k = 1) => { c.save(); c.translate(12, 12); c.rotate(-.7); c.scale(k, k); c.fillStyle = '#e9812d'; poly(c, [[-8, -1.6], [-12, 0], [-8, 1.6]]); c.fill(); c.fillStyle = col; rrect(c, -8, -2.3, 13, 4.6, 2); c.fill(); c.fillStyle = '#22241f'; poly(c, [[3, -2.3], [9, 0], [3, 2.3]]); c.fill(); poly(c, [[-8, -2.3], [-10.5, -5.5], [-5, -2.3]]); c.fill(); poly(c, [[-8, 2.3], [-10.5, 5.5], [-5, 2.3]]); c.fill(); c.restore(); };
@@ -447,9 +486,17 @@ function drawIcon(cnv, id) {
     case 'airstrike': c.fillStyle = '#59624a'; c.beginPath(); c.moveTo(22, 9); c.lineTo(8, 7); c.lineTo(4, 3); c.lineTo(2, 3); c.lineTo(4, 10); c.lineTo(16, 12); c.closePath(); c.fill(); poly(c, [[14, 10], [7, 10.5], [5, 14], [12, 13]]); c.fill(); c.fillStyle = '#c9a54a'; for (const [x, y] of [[7, 17], [12, 19], [17, 17]]) { c.beginPath(); c.ellipse(x, y, 1.2, 2.2, 0, 0, 7); c.fill(); } break;
     case 'tsar': c.fillStyle = '#e8b730'; c.beginPath(); c.arc(12, 12, 10, 0, 7); c.fill(); c.fillStyle = '#1b1b19'; for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * 2.094; c.beginPath(); c.moveTo(12, 12); c.arc(12, 12, 8.5, a - .52, a + .52); c.closePath(); c.fill(); } c.fillStyle = '#e8b730'; c.beginPath(); c.arc(12, 12, 3, 0, 7); c.fill(); c.fillStyle = '#1b1b19'; c.beginPath(); c.arc(12, 12, 1.7, 0, 7); c.fill(); break;
     case 'dirt': c.fillStyle = '#7a5f3a'; c.beginPath(); c.moveTo(2, 20); c.quadraticCurveTo(12, 2, 22, 20); c.fill(); c.fillStyle = '#5f7a34'; c.beginPath(); c.moveTo(6, 14); c.quadraticCurveTo(12, 3, 18, 14); c.quadraticCurveTo(12, 8, 6, 14); c.fill(); break;
+    case 'hail': shell('#59624a', '#c8372d', .6); c.strokeStyle = '#ffb34a'; c.lineWidth = 1.3; for (const [x, y, q] of [[4, 6, -9], [12, 3, 0], [20, 6, 9]]) { c.beginPath(); c.moveTo(12 + q * .2, 12); c.quadraticCurveTo(x, y - 2, x + q * .25, y + 5); c.stroke(); } break;
+    case 'ring': c.strokeStyle = '#ffb34a'; c.lineWidth = 1.6; c.beginPath(); c.arc(12, 13, 9.5, Math.PI, 0); c.stroke(); c.strokeStyle = 'rgba(255,179,74,.5)'; c.beginPath(); c.arc(12, 13, 6, Math.PI, 0); c.stroke(); c.fillStyle = '#59624a'; rrect(c, 7, 15, 10, 4, 1); c.fill(); c.fillRect(10, 12.5, 4, 3); c.fillStyle = '#23241f'; c.fillRect(6, 19, 12, 2); break;
+    case 'mole': c.fillStyle = '#7a5f3a'; c.fillRect(1, 9, 22, 13); c.strokeStyle = '#1e1810'; c.lineWidth = 3; c.beginPath(); c.moveTo(12, 9); c.bezierCurveTo(10, 14, 16, 15, 13, 21); c.moveTo(11.5, 13); c.quadraticCurveTo(6, 15, 4, 20); c.stroke(); c.fillStyle = '#c8ccd0'; poly(c, [[9, 2], [15, 2], [12, 9]]); c.fill(); break;
+    case 'shield2': c.fillStyle = '#59624a'; c.beginPath(); c.moveTo(12, 2); c.lineTo(21, 5); c.lineTo(20, 14); c.quadraticCurveTo(17, 20, 12, 22); c.quadraticCurveTo(7, 20, 4, 14); c.lineTo(3, 5); c.closePath(); c.fill(); c.strokeStyle = '#e8b730'; c.lineWidth = 1.4; c.stroke(); c.fillStyle = '#e8b730'; for (const y of [8, 12, 16]) c.fillRect(8, y, 8, 1.6); break;
+    case 'drone': c.strokeStyle = '#c8ccd0'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(3, 9); c.lineTo(21, 9); c.stroke(); c.lineWidth = 1; for (const x of [4, 20]) { c.beginPath(); c.moveTo(x - 3.2, 6.5); c.lineTo(x + 3.2, 6.5); c.stroke(); c.beginPath(); c.moveTo(x, 6.5); c.lineTo(x, 9); c.stroke(); } c.fillStyle = '#59624a'; rrect(c, 7, 7.5, 10, 6.5, 2.4); c.fill(); c.fillStyle = '#ff5038'; c.beginPath(); c.arc(12, 14, 1.7, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,80,56,.7)'; c.setLineDash([1.4, 1.6]); c.beginPath(); c.moveTo(12, 16); c.lineTo(12, 22); c.stroke(); c.setLineDash([]); break;
+    case 'auto': c.strokeStyle = '#e8b730'; c.lineWidth = 2; c.beginPath(); c.arc(12, 12, 8, -1.1, 3.9); c.stroke(); c.fillStyle = '#e8b730'; poly(c, [[14, 1.5], [19.5, 5], [13.5, 8]]); c.fill(); c.fillStyle = '#c8ccd0'; poly(c, [[13, 6.5], [9, 13], [12, 13], [11, 17.5], [15.5, 11], [12.5, 11]]); c.fill(); break;
     case 'repair': c.strokeStyle = '#c8ccd0'; c.lineWidth = 3; c.beginPath(); c.moveTo(6, 18); c.lineTo(15, 9); c.stroke(); c.beginPath(); c.arc(17, 7, 3.6, .2, 4.4); c.stroke(); c.fillStyle = '#6fd24f'; c.fillRect(3, 4, 6, 2); c.fillRect(5, 2, 2, 6); break;
     case 'shield': c.fillStyle = '#7b8087'; c.beginPath(); c.moveTo(12, 2); c.lineTo(20, 5); c.lineTo(19, 14); c.quadraticCurveTo(16, 20, 12, 22); c.quadraticCurveTo(8, 20, 5, 14); c.lineTo(4, 5); c.closePath(); c.fill(); c.strokeStyle = '#ffd45c'; c.lineWidth = 1.2; c.strokeRect(8, 7, 3.5, 3); c.strokeRect(12.5, 7, 3.5, 3); c.strokeRect(10, 11.5, 4, 3); break;
     case 'chute': c.fillStyle = '#e8e2cf'; c.beginPath(); c.moveTo(2, 11); c.bezierCurveTo(3, -1, 21, -1, 22, 11); c.closePath(); c.fill(); c.fillStyle = '#c8372d'; c.beginPath(); c.moveTo(9, 11); c.bezierCurveTo(9, 2, 15, 2, 15, 11); c.closePath(); c.fill(); c.strokeStyle = '#c8ccd0'; c.lineWidth = .6; for (const x of [2, 9, 15, 22]) { c.beginPath(); c.moveTo(x, 11); c.lineTo(12, 20); c.stroke(); } c.fillStyle = '#59624a'; c.fillRect(10, 19, 4, 3); break;
     case 'fuel': c.fillStyle = '#59624a'; rrect(c, 5, 5, 14, 17, 1.5); c.fill(); c.fillRect(7, 2, 5, 4); c.strokeStyle = '#2f3527'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(8, 9); c.lineTo(16, 18); c.moveTo(16, 9); c.lineTo(8, 18); c.stroke(); c.fillStyle = '#c9a54a'; c.fillRect(13, 2.6, 4, 2); break;
   }
+  }
+  if (wd.tier) { c.setTransform(s, 0, 0, s, 0, 0); for (let i = 0; i < wd.tier; i++) { c.fillStyle = '#14160f'; c.fillRect(.5 + i * 4.2, 20.2, 3.8, 3.8); c.fillStyle = '#f2c14e'; c.fillRect(1.1 + i * 4.2, 20.8, 2.6, 2.6); } }
 }

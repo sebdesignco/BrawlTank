@@ -20,15 +20,22 @@ function groundAt(x) {
 function tankGround(x) { return Math.min(groundAt(x - 4), groundAt(x), groundAt(x + 4)); }
 
 /* ---------- Match / Runde ---------- */
-function newMatch(cfg) {
+function newMatch(cfg, defer) {
   S.cfg = cfg; S.demo = !!cfg.demo; S.round = 0; S.rounds = cfg.rounds;
   S.players = cfg.players.map((p, i) => ({
-    id: i, name: p.name, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
-    money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: { fuel: 30, chute: 1 },
+    id: i, name: p.name, por: p.por === undefined ? i % 8 : p.por, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
+    money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: {},
   }));
-  if (S.demo) S.players.forEach(p => Object.assign(p.inv, { he88: 9, katjuscha: 3, napalm: 3, cluster: 3, v2: 2, airstrike: 2, roller: 3, bunker: 3 }));
+  if (S.demo) S.players.forEach(p => Object.assign(p.inv, { he88: 9, katjuscha: 3, napalm: 3, cluster: 3, v2: 2, airstrike: 2, roller: 3, bunker: 3, hail: 2 }));
+  if (defer) {                                              // erst ins Depot, dann die erste Runde
+    for (const k of ['projectiles', 'planes', 'timers', 'blasts', 'beams']) S[k].length = 0;
+    S.cur = null; S.phase = 'idle'; S.liqSrc = []; return;
+  }
   startRound();
 }
+
+/* Arsenal „Alles“: jede Runde volle Munition, Abwehr bleibt knapp – sonst wird niemand mehr zerstört */
+function stockAll() { S.players.forEach(p => WEAPON_LIST.forEach(w => { if (w.price > 0) p.inv[w.id] = w.id === 'fuel' ? 200 : w.kind === 'item' || w.kind === 'passive' || w.kind === 'toggle' ? 2 : 99; })); }
 
 /* Geländegenerator: Mittelpunktverschiebung + Landschaftstyp – schroffe Silhouetten mit großem Höhenunterschied */
 const LANDFORMS = ['berge', 'berge', 'huegel', 'tafel', 'schlucht', 'gipfel', 'hang'];
@@ -71,7 +78,9 @@ function startRound() {
   S.dirty = null;
   genTerrain();
   S.liq = new Float32Array(S.W + 1); S.liqSrc = []; S.liqOn = false; S.liqA = 1e9; S.liqB = -1e9; S.liqT = 0;
-  S.players.forEach(p => p.trace = null);
+  if (S.cfg.unlimited) stockAll();
+  S.walls = (S.cfg.walls | 0) === 4 ? (Math.random() * 4) | 0 : S.cfg.walls | 0;
+  S.traces = []; S.dry = 0; S.players.forEach(p => { p.drone = null; });
   for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch', 'beams']) S[k].length = 0;
   const n = S.players.length, slots = shuffle(S.players.map((_, i) => i));
   S.players.forEach((p, i) => {
@@ -83,6 +92,11 @@ function startRound() {
       y: gy, vy: 0, hp: 100, alive: true, shield: 0, angle: p.x < S.W / 2 ? 55 : 125, power: 60, weapon: 'he75',
       falling: false, dying: 0, wreck: false, burn: 0, tilt: 0, recoil: 0, roundDmg: 0, roundKills: 0, lastHitBy: null, chuting: false, smokeT: 0,
     });
+  });
+  if (!S.demo) S.players.forEach(p => {                    // Gefechtsautomatik: Schutz steht, bevor der erste Schuss fällt
+    if (!(p.inv.auto > 0)) return;
+    const a = equip(p, 'shield3') || equip(p, 'shield2') || equip(p, 'shield'), b = equip(p, 'drone');
+    if (a || b) p.inv.auto--;
   });
   // Deko
   S.props.length = 0;
@@ -100,10 +114,11 @@ function startRound() {
   UI.onRoundStart();
 }
 
-const maxPower = p => Math.round(40 + .6 * clamp(p.hp, 0, 100));   // angeschlagene Panzer schaffen nur noch kleinere Ladungen
+const DEAD_HP = 20;                                         // Panzerung = größte Ladung; unter 20 ist der Panzer zerstört
+const maxPower = p => Math.round(clamp(p.hp, 0, 100));
 function nextTurn(inVolley) {
   const wm = [0, 5, 10][S.cfg.wind];
-  if (inVolley !== true) { S.wind = Math.round(clamp(S.wind + rnd(-wm * .35, wm * .35), -wm, wm)); S.players.forEach(q => q.lock = null); }
+  if (inVolley !== true) { if (!S.cfg.windFix) S.wind = Math.round(clamp(S.wind + rnd(-wm * .35, wm * .35), -wm, wm)); S.players.forEach(q => q.lock = null); }
   let p, guard = 0;
   if (S.cfg.sync) p = S.order.map(i => S.players[i]).find(q => q.alive && !q.lock);
   else do { S.turnPos = (S.turnPos + 1) % S.order.length; p = S.players[S.order[S.turnPos]]; } while (!p.alive && ++guard < 20);
@@ -135,7 +150,8 @@ function fire(p) {
   if (S.phase !== 'aim' || p !== S.cur) return;
   const w = WEAPONS[p.weapon];
   if (w.qty !== Infinity) p.inv[w.id]--;
-  p.power = Math.min(p.power, maxPower(p)); p.trace = []; UI.onFire(p);
+  S.dry = (S.dry || 0) + 1;
+  p.power = Math.min(p.power, maxPower(p)); UI.onFire(p);
   if (S.cfg.sync) {                                         // Salve: erst legen alle fest, dann feuern alle zugleich
     p.lock = w;
     if (S.players.some(q => q.alive && !q.lock)) { nextTurn(true); return; }
@@ -150,19 +166,28 @@ function shoot(p, w) {
   if (!p.alive) return;
   if (Math.random() < .4) floatText(p.x, p.y - 44, '„' + pick(TAUNT_FIRE) + '“', '#fff');
   if (w.kind === 'laser') { fireLaser(p, w); return; }
+  if (w.kind === 'ring') { fireRing(p, w); return; }
   const n = w.salvo || 1;
   for (let i = 0; i < n; i++) S.timers.push({ t: i * .14, fn: () => launch(p, w, n > 1, i === 0) });
 }
 
+/* Rundumschlag: Druckwelle wächst langsam um den eigenen Panzer. Fester Radius, das Gelände bleibt stehen */
+function fireRing(p, w) {
+  explode(p.x, p.y - 5, w.r, 1, p, { immune: p, noCrater: true, scale: 2.4, g: 1.5 });
+  for (let i = 0; i < 40; i++) { const a = rnd(0, Math.PI * 2); addP('spark', p.x, p.y - 5, Math.cos(a) * rnd(60, 190), Math.sin(a) * rnd(60, 190), rnd(.5, 1.3), 1); }
+  S.flash = Math.max(S.flash, .25); p.recoil = .6;
+}
+
 /* Hochenergielaser: gerader Strahl ohne Wind und Schwerkraft, brennt einen Kanal ins Gelände */
 function fireLaser(p, w) {
-  const a = rad(p.angle), dx = Math.cos(a), dy = -Math.sin(a), m = muzzlePos(p), range = 80 + p.power * 6.2, hit = new Set(), wl = S.cfg.walls | 0;
+  const a = rad(p.angle), dx = Math.cos(a), dy = -Math.sin(a), m = muzzlePos(p), range = 80 + p.power * 6.2, hit = new Set(), wl = S.walls;
   let x = m.x, y = m.y, sx = x, sy = y, burn = 0, ux = dx; const segs = [];
   for (let d = 0; d < range && burn < 240; d += 2) {
     x += ux * 2; y += dy * 2;
     if (x < 0 || x > S.W) {
       if (wl === 1) { ux = -ux; x = clamp(x, 0, S.W); segs.push([sx, sy, x, y]); sx = x; sy = y; }
       else if (wl === 2) { segs.push([sx, sy, x, y]); x += x < 0 ? S.W : -S.W; sx = x; sy = y; }
+      else if (wl === 3) { x = clamp(x, 0, S.W); for (let i = 0; i < 14; i++) addP('spark', x, y, rnd(-110, 110), rnd(-110, 110), rnd(.3, .7), 1); break; }
       else break;
     }
     if (y > FLOOR || y < -400) break;
@@ -221,8 +246,9 @@ function addDirt(cx, cy, r) {
 function explode(x, y, r, dmg, owner, opt = {}) {
   S.scorch.push({ x, y, r: r * 1.25 }); if (S.scorch.length > 60) S.scorch.shift();
   // Der Feuerball dehnt sich aus: Krater und Druckwelle wachsen, Schaden trifft, sobald die Front den Panzer erreicht
-  const a = Math.max(0, Math.floor(x - r) - 1), b = Math.min(S.W, Math.ceil(x + r) + 1), g = .2 + r * .0085;
-  S.blasts.push({ x, y, r, t: 0, g, dur: g + .3, rc: 0, dmg, owner, hit: new Set(), a, base: S.h.slice(a, b + 1), nuke: opt.nuke });
+  const a = Math.max(0, Math.floor(x - r) - 1), b = Math.min(S.W, Math.ceil(x + r) + 1), g = opt.g || .2 + r * .0085;
+  S.blasts.push({ x, y, r, t: 0, g, dur: g + .3, rc: 0, dmg, owner, hit: new Set(), a, base: S.h.slice(a, b + 1), nuke: opt.nuke, immune: opt.immune, noCrater: opt.noCrater, scale: opt.scale || 1 });
+  for (const t of S.players) if (t.drone && t !== opt.immune && Math.hypot(t.drone.x - x, t.drone.y - y) < r + 6) droneDown(t);
   S.fx.push(opt.nuke ? { x, y, r, t: 0, dur: 6.5, nuke: true } : { x, y, r, t: 0, dur: .95 + r * .012, flip: Math.random() < .5 });
   const n = Math.min(50, 8 + r * .8), soil = S.theme.soil;
   for (let i = 0; i < n; i++) {
@@ -247,25 +273,28 @@ function explode(x, y, r, dmg, owner, opt = {}) {
 function damage(t, amt, owner) {
   if (!t.alive || t.dying) return;
   amt = Math.round(amt); if (amt <= 0) return;
-  if (t.shield > 0) {
-    const a = Math.min(t.shield, amt); t.shield -= a; amt -= a;
-    floatText(t.x, t.y - 26, 'PANZERUNG −' + a, '#ffd45c');
+  if (t.shield > 0) {                                       // Panzerung schluckt einen festen Anteil jedes Treffers, bis sie verbraucht ist
+    const a = Math.min(amt * t.shFrac, t.shield); t.shield -= a; amt = Math.round(amt - a);
+    if (t.shield < 20) { t.shield = 0; floatText(t.x, t.y - 34, 'PANZERUNG ZERSTÖRT', '#ffd45c'); }
+    else floatText(t.x, t.y - 26, 'PANZERUNG −' + Math.round(a), '#ffd45c');
     if (amt <= 0) return;
   }
   amt = Math.min(amt, t.hp); t.hp -= amt;
   floatText(t.x + rnd(-6, 6), t.y - 22, '−' + amt, '#ff5a44');
   if (owner) {
     t.lastHitBy = owner;
-    if (owner !== t) { earn(owner, amt * 10); owner.roundDmg += amt; owner.dmgTotal += amt; }
+    if (owner !== t) { S.dry = 0; earn(owner, amt * 100); owner.roundDmg += amt; owner.dmgTotal += amt; }
   }
-  if (t.hp <= 0) { t.dying = .45; }
+  if (t.hp < DEAD_HP) { t.dying = .45; }
 }
-function earn(p, m) { p.money += m; p.score += m; }
+function earn(p, m) { p.money = Math.max(0, p.money + m); p.score += m; }
+const bounty = t => t.ai ? [0, 10000, 20000, 30000][t.ai] : 40000;   // Kopfgeld nach Stärke des Gegners
 
 function killTank(t) {
   t.alive = false; t.dying = 0; t.hp = 0;
   const k = t.lastHitBy;
-  if (k && k !== t && k.alive !== undefined) { earn(k, 500); k.kills++; k.roundKills++; floatText(k.x, k.y - 34, 'ABSCHUSS +500', '#ffd45c'); }
+  if (k && k !== t && k.alive !== undefined) { const b = bounty(t); earn(k, b); k.kills++; k.roundKills++; floatText(k.x, k.y - 34, 'ABSCHUSS +' + fmt(b), '#ffd45c'); }
+  else if (k === t) { earn(t, -10000); floatText(t.x, t.y - 34, 'EIGENTOR −10.000', '#ff5a44'); }
   if (Math.random() < .6) floatText(t.x, t.y - 44, '„' + pick(TAUNT_DIE) + '“', '#fff');
   const fate = Math.random();                               // Abgang: normale Detonation, Munitionsbrand oder auslaufender Treibstoff
   if (fate < .6) explode(t.x, t.y - 4, 28, 26, k);
@@ -283,7 +312,7 @@ function update(dt) {
   const steps = 4, sdt = dt / steps;
   for (let s = 0; s < steps; s++) for (let i = S.projectiles.length - 1; i >= 0; i--) if (stepProjectile(S.projectiles[i], sdt)) S.projectiles.splice(i, 1);
 
-  updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
+  updateDrones(dt); updateFires(dt); updatePlanes(dt); updateTanks(dt); updateParticles(dt);
 
   for (let i = S.blasts.length - 1; i >= 0; i--) { const bl = S.blasts[i]; bl.t += dt; growBlast(bl); if (bl.t > bl.dur) S.blasts.splice(i, 1); }
   for (let i = S.fx.length - 1; i >= 0; i--) if ((S.fx[i].t += dt) > S.fx[i].dur) S.fx.splice(i, 1);
@@ -299,13 +328,29 @@ function update(dt) {
     const busy = S.projectiles.length || S.liqOn || S.blasts.some(q => q.rc < q.r) || S.planes.length || S.timers.length || S.players.some(t => t.alive && (t.falling || t.dying));
     if (busy) S.settleT = 0;
     else if ((S.settleT += dt) > .75) {
-      if (S.players.filter(t => t.alive).length <= 1) endRound(); else nextTurn();
+      const live = S.players.filter(t => t.alive);
+      if (live.length <= 1) endRound();
+      else if (S.dry > live.length * 3 + 3) {                // Patt: lange kein Treffer mehr – Verschleiß setzt allen zu
+        S.dry -= live.length; S.settleT = 0; floatText(CAM.x, CAM.top + 70, 'PATT – VERSCHLEISS', '#ffb34a');
+        live.forEach(t => damage(t, 8, null));
+      } else nextTurn();
     }
   }
 }
 
 function stepProjectile(p, dt) {
   const w = p.w; p.t += dt;
+  if (p.dead) return true;
+  if (p.mole !== undefined) {           // Wühlmaus: Bohrkopf fräst einen Graben die Oberfläche entlang
+    p.x += p.dir * 75 * dt; p.y = groundAt(p.x);
+    const edge = p.x < 4 || p.x > S.W - 4;
+    if (!edge && (p.carveT = (p.carveT || 0) + dt) > .035) {
+      p.carveT = 0; carve(p.x, groundAt(p.x + p.dir * 12) + p.deep, 10);
+      addP('debris', p.x, p.y, rnd(-40, 40) - p.dir * 30, rnd(-120, -40), .7, 1.1, pick(S.theme.soil));
+      if (Math.random() < .3) addP('smoke', p.x, p.y - 2, rnd(-8, 8), rnd(-20, -6), rnd(.4, .8), rnd(1.5, 3));
+    }
+    return (p.mole -= dt) <= 0 || edge;
+  }
   if (p.dig !== undefined) {            // Bunkerbrecher im Boden
     p.x += p.dx * 150 * dt; p.y += p.dy * 150 * dt; p.dig -= 150 * dt;
     if ((p.carveT = (p.carveT || 0) + dt) > .03) { p.carveT = 0; carve(p.x, p.y, 4); addP('debris', p.x, p.y, rnd(-30, 30), rnd(-80, -20), .6, 1, pick(S.theme.soil)); }
@@ -320,32 +365,39 @@ function stepProjectile(p, dt) {
     if (hitTank(p, null) || p.rollT > 5 || (p.rollT > .5 && Math.abs(p.vx) < 5) || p.x < 1 || p.x > S.W - 1) { explode(p.x, p.y, w.r, w.dmg, p.owner); return true; }
     return false;
   }
-  if (w.guided && p.t > .45 && p.vy > -20) {                // Lenkflugkörper: im Sinkflug aufs nächste Ziel eindrehen
+  if (w.guided && !p.spent && p.t > .45 && (p.homing || p.vy > -20)) {                // Lenkflugkörper: im Sinkflug aufs nächste Ziel eindrehen
     let tg = p.tg; if (!tg || !tg.alive) { let bd = 1e9; tg = null; for (const t of S.players) if (t.alive && t !== p.owner) { const q = Math.hypot(t.x - p.x, t.y - p.y); if (q < bd) { bd = q; tg = t; } } p.tg = tg; }
     if (tg) {
-      const sp = Math.max(170, Math.hypot(p.vx, p.vy)), cur = Math.atan2(p.vy, p.vx), want = Math.atan2(tg.y - 5 - p.y, tg.x - p.x);
+      const sp = Math.max(170, Math.hypot(p.vx, p.vy)), cur = Math.atan2(p.vy, p.vx), W = S.W, gx = S.walls === 2 ? ((tg.x - p.x + 1.5 * W) % W + W) % W - W / 2 : tg.x - p.x, want = Math.atan2(tg.y - 5 - p.y, gx);
       let df = want - cur; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI;
       const na = cur + clamp(df, -2.1 * dt, 2.1 * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; p.homing = true;
+      if ((p.homeT = (p.homeT || 0) + dt) > 4) { p.homing = false; p.spent = true; }   // Treibstoff alle: ab jetzt ballistisch
     }
   }
   if (!p.homing) { p.vy += GRAV * dt; if (!p.noWind) p.vx += S.wind * WIND_K * dt; }
   p.x += p.vx * dt; p.y += p.vy * dt;
-  const wl = S.cfg.walls | 0;                               // Feldgrenze: 1 = Prallwand, 2 = Umlauf
+  const wl = S.walls;                               // Feldgrenze: 1 = Prallwand, 2 = Umlauf
   if (wl === 1 && (p.x < 0 && p.vx < 0 || p.x > S.W && p.vx > 0)) { p.vx *= -.82; p.x = clamp(p.x, 0, S.W); SFX.thud(); for (let i = 0; i < 6; i++) addP('spark', p.x, p.y, rnd(-60, 60), rnd(-60, 60), .3, 1); }
-  else if (wl === 2 && (p.x < 0 || p.x > S.W)) { p.x += p.x < 0 ? S.W : -S.W; p.tail.length = 0; if (p.lead && p.owner.trace) p.owner.trace.push(null); }
-  if (p.tail && (p.trT += dt) > .016) { p.trT = 0; p.tail.push(p.x, p.y); if (p.tail.length > 44) p.tail.splice(0, 2); if (p.lead && p.owner.trace && p.owner.trace.length < 900) p.owner.trace.push(p.x, p.y); }
+  else if (wl === 3 && (p.x < 0 || p.x > S.W)) { p.x = clamp(p.x, 1, S.W - 1); if (w.kind === 'bunker' || w.kind === 'roller' || w.kind === 'mole') { explode(p.x, p.y, w.r || 10, w.dmg, p.owner); return true; } return impact(p, null, false); }
+  else if (wl === 2 && (p.x < 0 || p.x > S.W)) { p.x += p.x < 0 ? S.W : -S.W; p.tail.length = 0; if (p.tr) p.tr.pts.push(null); }
+  if (p.tail && (p.trT += dt) > .016) { p.trT = 0; p.tail.push(p.x, p.y); if (p.tail.length > 44) p.tail.splice(0, 2); 
+    if (S.cfg.trace) {                                      // Flugbahnen bleiben die ganze Runde stehen
+      if (!p.tr) { S.traces.push(p.tr = { c: p.owner.color, pts: [] }); if (S.traces.length > 70) S.traces.shift(); }
+      if (p.tr.pts.length < 1200) p.tr.pts.push(p.x, p.y);
+    }
+  }
   if ((p.trail += dt) > (w.rocket ? .012 : .03) && !p.bomblet) {
     p.trail = 0;
     if (w.rocket) { addP('fire', p.x, p.y, -p.vx * .1 + rnd(-8, 8), -p.vy * .1 + rnd(-8, 8), .18, w.big ? 3 : 1.8); addP('smoke', p.x, p.y, rnd(-5, 5), rnd(-5, 5), rnd(.5, 1), w.big ? 3 : 1.6); }
     else addP('smoke', p.x, p.y, 0, 0, .35, w.big ? 2 : 1);
   }
   if (w.kind === 'cluster' && !p.bomblet && p.vy > 0 && p.t > .3) {
-    for (let i = 0; i < 6; i++) S.projectiles.push({ x: p.x, y: p.y, vx: p.vx * rnd(.55, 1.45), vy: rnd(-40, 30), w, owner: p.owner, t: 0, trail: 0, bomblet: true, tail: [], trT: 0 });
+    for (let i = 0; i < w.subs; i++) S.projectiles.push({ x: p.x, y: p.y, vx: p.vx * rnd(.5, 1.5), vy: rnd(-40, 30), w, owner: p.owner, t: 0, trail: 0, bomblet: true, tail: [], trT: 0 });
     for (let i = 0; i < 8; i++) addP('spark', p.x, p.y, rnd(-80, 80), rnd(-80, 80), .4, 1);
     SFX.noise(.12, 2500, 800, .3); return true;
   }
-  if (p.x < -60 || p.x > S.W + 60 || p.y > WORLD_H + 40) return true;
-  const tank = hitTank(p, p.t < .12 ? p.owner : null);
+  if (p.x < -60 || p.x > S.W + 60 || p.y > WORLD_H + 40 || p.t > 40) return true;
+  const tank = p.arm > p.t ? null : hitTank(p, p.t < .12 ? p.owner : null);
   const ground = p.x >= 0 && p.x <= S.W && p.y >= groundAt(p.x);
   if (!tank && !ground) return false;
   return impact(p, tank, ground);
@@ -370,6 +422,17 @@ function impact(p, tank, ground) {
       if (left >= 0 && !tank) S.projectiles.push({ x: p.x, y: p.y - 4, vx: p.vx * .7, vy: -Math.max(90, Math.abs(p.vy) * .5), w, owner: o, t: 1, trail: 0, tail: [], trT: 0, hops: left });
       break;
     }
+    case 'hail': {
+      explode(p.x, p.y, w.r, w.dmg, o);
+      const sub = { id: 'hailsub', kind: 'he', r: w.subR, dmg: 1 };
+      for (let i = 0; i < w.subs; i++) S.projectiles.push({ x: p.x, y: p.y - 5, vx: (i % 2 ? 1 : -1) * rnd(30, 190), vy: -rnd(150, 300), w: sub, owner: o, t: 0, arm: .3, trail: 0, bomblet: true, tail: [], trT: 0 });
+      break;
+    }
+    case 'mole':
+      if (tank) { explode(p.x, p.y, 14, 18, o); break; }
+      SFX.thud();
+      for (let i = 0; i < 4; i++) S.projectiles.push({ x: p.x + (i % 2 ? 6 : -6), y: p.y, vx: 0, vy: 0, w, owner: o, t: 0, trail: 0, mole: (i < 2 ? rnd(1.4, 2) : rnd(.6, 1)) * w.dig, dir: i % 2 ? 1 : -1, deep: (i < 2 ? 0 : 9) * Math.min(1.4, w.dig + .2) });
+      break;
     case 'clear': explode(p.x, p.y, w.r, 0, o);
       for (let i = 0; i < 50; i++) addP('debris', p.x + rnd(-w.r, w.r) * .5, p.y, rnd(-150, 150), rnd(-260, -60), rnd(.9, 2), rnd(1, 2.4), pick(S.theme.soil));
       break;
@@ -379,7 +442,7 @@ function impact(p, tank, ground) {
       for (let i = 0; i < 40; i++) addP('debris', p.x + rnd(-w.r, w.r), p.y - rnd(0, w.r), rnd(-30, 30), rnd(-90, -20), rnd(.5, 1.2), rnd(.8, 1.8), pick(S.theme.soil));
       break;
     case 'napalm':
-      explode(p.x, p.y, w.r, 6, o); SFX.burn(); pourNapalm(p.x, 1300, o);
+      explode(p.x, p.y, w.r, 1, o); SFX.burn(); pourNapalm(p.x, w.vol, o);
       break;
     case 'bunker':
       if (tank) { explode(p.x, p.y, w.r, w.dmg, o); break; }
@@ -397,6 +460,13 @@ function impact(p, tank, ground) {
   return true;
 }
 
+/* Abstand eines Einschlags zur Panzerwanne: 0 = Volltreffer, sonst nächste Ecke */
+function tankDist(t, x, y) {
+  const lx = t.x - 12, rx = t.x + 12, uy = t.y - 11, ly = t.y;
+  if (x >= lx && x <= rx && y >= uy && y <= ly) return 0;
+  return Math.min(Math.hypot(lx - x, uy - y), Math.hypot(lx - x, ly - y), Math.hypot(rx - x, uy - y), Math.hypot(rx - x, ly - y));
+}
+
 function nuke(x, y, w, o) {
   S.flash = 1.6; S.shake = 34; SFX.nuke(); haptic('heavy');
   explode(x, y, w.r, w.dmg, o, { nuke: true, silent: true });
@@ -409,7 +479,7 @@ function growBlast(bl) {
   if (bl.rc >= bl.r) return;
   bl.rc = k >= 1 ? bl.r : rn;
   const r = bl.rc, cx = bl.x, cy = bl.y;
-  for (let i = Math.max(0, Math.ceil(cx - r)); i <= Math.min(S.W, Math.floor(cx + r)); i++) {
+  if (!bl.noCrater) for (let i = Math.max(0, Math.ceil(cx - r)); i <= Math.min(S.W, Math.floor(cx + r)); i++) {
     const dx = i - cx, c = Math.sqrt(r * r - dx * dx), top = cy - c, bot = cy + c; let v = bl.base[i - bl.a];
     if (v === undefined || v >= bot) continue;
     v = Math.min(FLOOR, v >= top ? bot : v + 1.8 * c);      // überhängende Erde sackt nach
@@ -417,9 +487,9 @@ function growBlast(bl) {
   }
   markDirty(cx - r * 1.5, cx + r * 1.5);
   for (const t of S.players) {
-    if (!t.alive || bl.hit.has(t)) continue;
-    const d = Math.hypot(t.x - cx, t.y - 5 - cy), reach = bl.r + 9;
-    if (d < reach && d < r + 9) { bl.hit.add(t); if (bl.dmg > 0) damage(t, bl.dmg * Math.min(1, 1.15 - d / reach), bl.owner); }
+    if (!t.alive || bl.hit.has(t) || t === bl.immune) continue;
+    const d = tankDist(t, cx, cy), reach = 1.02 * bl.r;        // Volltreffer zerstört, sonst fällt der Schaden linear bis zum Rand des Feuerballs
+    if (d < reach && d <= r) { bl.hit.add(t); if (bl.dmg > 0) damage(t, 100 * (1 - d / reach) * bl.scale, bl.owner); }
   }
 }
 
@@ -491,7 +561,7 @@ function updateTanks(dt) {
     if (t.dying) { if ((t.dying -= dt) <= 0) { t.wreck = true; killTank(t); } continue; }
     const gy = tankGround(t.x);
     if (t.y < gy - .6) {
-      if (!t.falling) { t.falling = true; t.fallFrom = t.y; t.vy = 0; t.chuting = gy - t.y > 14 && (t.inv.chute || 0) > 0; }
+      if (!t.falling) { t.falling = true; t.fallFrom = t.y; t.vy = 0; t.chuting = gy - t.y > 14 && (t.inv.chute || 0) > 0 && !t.chuteOff; }
       t.vy += GRAV * dt; if (t.chuting) t.vy = Math.min(t.vy, 42);
       t.y += t.vy * dt;
       if (t.y >= gy) land(t, gy);
@@ -541,19 +611,50 @@ function moveTank(p, dir, dt) {
   return true;
 }
 function useItem(p, id) {
-  if (S.phase !== 'aim' || p !== S.cur || !(p.inv[id] > 0)) return false;
-  if (id === 'repair') { if (p.hp >= 100) return false; p.hp = Math.min(100, p.hp + 40); floatText(p.x, p.y - 26, '+40', '#7be26a'); }
-  else if (id === 'shield') { p.shield += 60; floatText(p.x, p.y - 26, 'REAKTIVPANZERUNG', '#ffd45c'); }
+  if (S.phase !== 'aim' || p !== S.cur) return false;
+  if (!equip(p, id)) return false;
+  SFX.buy(); return true;
+}
+function equip(p, id) {
+  if (!(p.inv[id] > 0)) return false;
+  if (id === 'repair') { if (p.hp >= 100) return false; p.hp = Math.min(100, p.hp + 10); floatText(p.x, p.y - 26, '+10', '#7be26a'); }
+  else if (WEAPONS[id].cap) { const w = WEAPONS[id]; p.shield = p.shMax = w.cap; p.shFrac = w.frac; floatText(p.x, p.y - 26, w.name.toUpperCase(), '#ffd45c'); }
+  else if (id === 'drone') { if (p.drone) return false; p.drone = { x: p.x, y: p.y - 12 }; floatText(p.x, p.y - 34, 'ABFANGDROHNE', '#9fe0ff'); }
   else return false;
-  p.inv[id]--; SFX.buy(); return true;
+  p.inv[id]--; return true;
+}
+
+/* ---------- Abfangdrohne: schwebt über dem Panzer, stürzt sich auf das erste Geschoss in Reichweite ---------- */
+function updateDrones(dt) {
+  for (const t of S.players) {
+    const d = t.drone; if (!d) continue;
+    if (!t.alive) { droneDown(t); continue; }
+    let tg = null, bd = 88;
+    for (const pr of S.projectiles) {
+      if (pr.owner === t || pr.dead || pr.dig !== undefined || pr.roll || pr.mole !== undefined || pr.t < .15) continue;
+      const q = Math.hypot(pr.x - d.x, pr.y - d.y); if (q < bd) { bd = q; tg = pr; }
+    }
+    const hx = tg ? tg.x : t.x + (t.angle > 90 ? 19 : -19), hy = tg ? tg.y : t.y - 27 + Math.sin(S.time * 3 + t.id) * 1.5;
+    const dx = hx - d.x, dy = hy - d.y, l = Math.hypot(dx, dy) || 1, st = Math.min(l, (tg ? 900 : 110) * dt);
+    d.x += dx / l * st; d.y += dy / l * st; d.hunt = !!tg;
+    if (tg && Math.hypot(tg.x - d.x, tg.y - d.y) < 10) {
+      tg.dead = true; t.drone = null;
+      S.fx.push({ x: d.x, y: d.y, r: 12, t: 0, dur: .9, flip: Math.random() < .5 });
+      for (let i = 0; i < 22; i++) { const a = rnd(0, Math.PI * 2), sp = rnd(40, 200); addP(i % 3 ? 'spark' : 'debris', d.x, d.y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(.3, .9), 1, '#2a2d2f'); }
+      SFX.boom(10); haptic('light'); floatText(d.x, d.y - 10, 'ABGEFANGEN', '#9fe0ff');
+    }
+  }
+}
+function droneDown(t) {
+  const d = t.drone; if (!d) return; t.drone = null;
+  for (let i = 0; i < 12; i++) addP(i % 2 ? 'spark' : 'debris', d.x, d.y, rnd(-90, 90), rnd(-120, 40), rnd(.4, 1), 1, '#2a2d2f');
 }
 
 /* ---------- Rundenende ---------- */
 function endRound() {
   S.phase = 'roundEnd'; S.cur = null;
   const w = S.players.find(p => p.alive) || null; S.roundWinner = w;
-  if (w) { earn(w, 1500); w.wins++; }
-  S.players.forEach(p => { earn(p, 400); p.money += Math.round(p.money * .05 / 10) * 10; });   // Sold + 5 % Zinsen aufs Guthaben
+  if (w) w.wins++;                                          // Geld gibt es nur für Schaden und Abschüsse
   if (S.demo) { S.timers.push({ t: 2.5, fn: startRound }); return; }
   SFX.win();
   S.timers.push({ t: 1.4, fn: () => UI.showRoundEnd() });
@@ -562,10 +663,10 @@ function endRound() {
 /* ---------- KI ---------- */
 function simulate(p, angle, power, w) {
   const m = muzzlePos(p, angle), a = rad(angle), v = power * VEL_K, dt = 1 / 60;
-  let x = m.x, y = m.y, vx = Math.cos(a) * v, vy = -Math.sin(a) * v; const wl = S.cfg.walls | 0;
+  let x = m.x, y = m.y, vx = Math.cos(a) * v, vy = -Math.sin(a) * v; const wl = S.walls;
   for (let i = 0; i < 900; i++) {
     vy += GRAV * dt; vx += S.wind * WIND_K * dt; x += vx * dt; y += vy * dt;
-    if (wl === 1) { if (x < 0 && vx < 0 || x > S.W && vx > 0) vx *= -.82; } else if (wl === 2) { if (x < 0) x += S.W; else if (x > S.W) x -= S.W; }
+    if (wl === 1) { if (x < 0 && vx < 0 || x > S.W && vx > 0) vx *= -.82; } else if (wl === 2) { if (x < 0) x += S.W; else if (x > S.W) x -= S.W; } else if (wl === 3 && (x < 0 || x > S.W)) return { x: clamp(x, 0, S.W), y };
     if (x < -60 || x > S.W + 60) return { x, y, out: true };
     if (i > 7) for (const t of S.players) { if (!t.alive) continue; const dx = (x - t.x) / 12, dy = (y - (t.y - 5)) / 6.5; if (dx * dx + dy * dy < 1) return { x, y, tank: t }; }
     if (x >= 0 && x <= S.W && y >= groundAt(x)) return { x, y };
@@ -579,13 +680,17 @@ function aiPlan(p) {
   const target = p.ai === 1 ? pick(foes) : foes.slice().sort((a, b) => (a.hp + Math.abs(a.x - p.x) * .08) - (b.hp + Math.abs(b.x - p.x) * .08))[Math.random() < .75 ? 0 : (Math.random() * foes.length) | 0];
   const dist = Math.abs(target.x - p.x);
   // Ausrüstung
-  if (p.hp < 45 && p.inv.repair > 0) useItem(p, 'repair');
-  if (p.inv.shield > 0 && p.shield <= 0) useItem(p, 'shield');
+  while (p.hp < 60 && p.inv.repair > 0 && useItem(p, 'repair'));
+  if (p.shield <= 0) useItem(p, 'shield3') || useItem(p, 'shield2') || useItem(p, 'shield');
+  if (!p.drone) useItem(p, 'drone');
   // Munition
-  const own = WEAPON_LIST.filter(w => !['item', 'passive', 'dirt'].includes(w.kind) && !w.noAI && ammo(p, w.id) > 0 && (w.id !== 'tsar' || dist > 190) && (w.r < dist - 25 || w.id === 'he75'));
+  const own = WEAPON_LIST.filter(w => !['item', 'passive', 'toggle', 'dirt'].includes(w.kind) && !w.noAI && ammo(p, w.id) > 0 && (w.id !== 'tsar' || dist > 190) && (w.r < dist - 25 || w.id === 'he75'));
   const special = own.filter(w => w.id !== 'he75');
   const w = special.length && Math.random() < (p.ai === 1 ? .35 : .65) ? pick(special) : WEAPONS.he75;
   p.weapon = w.id;
+  if (p.inv.ring > 0 && p.ai >= 2 && foes.some(q => tankDist(q, p.x, p.y - 5) < WEAPONS.ring.r * .6)) {   // Gegner auf Tuchfühlung: Rundumschlag
+    p.weapon = 'ring'; S.ai = { angle: p.angle, power: p.power, wait: S.demo ? .5 : .9 }; return;
+  }
   // Zielen per Simulation
   const N = [0, 16, 70, 170][p.ai], mp = maxPower(p);
   let best = null;
@@ -618,7 +723,7 @@ function aiAct(p, dt) {
 function aiShop(p) {
   let guard = 0;
   while (guard++ < 12) {
-    const opts = WEAPON_LIST.filter(w => w.price > 0 && w.price <= p.money - 500 && w.id !== 'dirt' && !w.noAI && (w.id !== 'fuel') && (w.id !== 'chute' || !(p.inv.chute > 1)) && (w.kind !== 'item' || !(p.inv[w.id] > 0)));
+    const opts = WEAPON_LIST.filter(w => w.price > 0 && w.price <= p.money && w.id !== 'dirt' && !w.noAI && (w.id !== 'fuel') && (w.id !== 'chute' || !(p.inv.chute > 1)) && (w.id !== 'auto' || !(p.inv.auto > 0)) && (w.kind !== 'item' || !(p.inv[w.id] > 0)));
     if (!opts.length || Math.random() < .12) break;
     buy(p, pick(opts).id);
   }

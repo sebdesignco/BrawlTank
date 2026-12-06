@@ -14,6 +14,7 @@ zerstörbares Gelände, Wind, Sold und Depot zwischen den Runden. Entwickelt fü
 ## Starten
 
 - **iPhone / Simulator:** `ios/BrawlTank.xcodeproj` in Xcode öffnen, unter *Signing & Capabilities* das eigene Team wählen, auf ein iPhone 15 Pro ausführen.
+- **iPhone-Safari über GitHub Pages:** im Repo unter *Settings → Pages* „Deploy from a branch“, Standard-Branch, Ordner `/ (root)` wählen. Danach läuft das Spiel unter `https://sebdesignco.github.io/BrawlTank/`; über *Teilen → Zum Home-Bildschirm* startet es im Vollbild.
 - **Browser:** `Game/index.html` öffnen (Pfeiltasten = Winkel/Ladung, A/D = fahren, Leertaste = Feuer, Mausrad = Zoom).
 
 ## Spielinhalte

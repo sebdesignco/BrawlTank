@@ -24,7 +24,7 @@ function newMatch(cfg, defer) {
   S.cfg = cfg; S.demo = !!cfg.demo; S.resumed = false; S.round = 0; S.rounds = cfg.rounds;
   S.players = cfg.players.map((p, i) => ({
     id: i, name: p.name, country: p.country, por: p.por === undefined ? i % 8 : p.por, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
-    money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: { fuel: 50 },
+    money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: { fuel: 50, he75: 99 },
   }));
   if (S.demo) S.players.forEach(p => Object.assign(p.inv, { he88: 9, katjuscha: 3, napalm: 3, cluster: 3, v2: 2, airstrike: 2, roller: 3, bunker: 3, hail: 2 }));
   if (defer) {                                              // erst ins Depot, dann die erste Runde
@@ -125,7 +125,12 @@ function nextTurn(inVolley) {
   else do { S.turnPos = (S.turnPos + 1) % S.order.length; p = S.players[S.order[S.turnPos]]; } while (!p.alive && ++guard < 20);
   if (!p) return;
   S.cur = p; S.phase = 'aim'; S.settleT = 0;
-  if (!ammo(p, p.weapon)) p.weapon = 'he75';
+  // Ohne nutzbare Munition darf ein Zug nicht hängen bleiben.
+  if (!ammo(p, p.weapon)) {
+    const next = WEAPON_LIST.find(w => !['item', 'toggle', 'passive'].includes(w.kind) && ammo(p, w.id));
+    if (!next) p.inv.he75 = 1;
+    p.weapon = next ? next.id : 'he75';
+  }
   p.power = Math.min(p.power, maxPower(p));
   if (p.ai) aiPlan(p);
   CAM.focusX = clamp(p.x + (p.angle > 90 ? -1 : 1) * 50, 0, S.W);
@@ -133,7 +138,7 @@ function nextTurn(inVolley) {
   if (inVolley !== true) X.onTurn(p);
 }
 
-function ammo(p, id) { return id === 'he75' ? Infinity : (p.inv[id] || 0); }
+function ammo(p, id) { return id === 'he75' && S.cfg.unlimited ? Infinity : (p.inv[id] || 0); }
 
 /* ---------- Geometrie ---------- */
 function pivotLocal(m) { const s = SPRITE_META.tanks[m.id], u = m.L / s.w; return { x: (s.px - s.w / 2) * u, y: (s.py - s.h) * u + SINK }; }
@@ -151,7 +156,7 @@ function muzzlePos(p, angle = p.angle) {
 function fire(p) {
   if (S.phase !== 'aim' || p !== S.cur) return;
   const w = WEAPONS[p.weapon];
-  if (w.qty !== Infinity) p.inv[w.id]--;
+  if (ammo(p, w.id) !== Infinity) p.inv[w.id]--;
   S.dry = (S.dry || 0) + 1;
   p.power = Math.min(p.power, maxPower(p)); UI.onFire(p); X.onShot(p);
   if (S.cfg.sync) {                                         // Salve: erst legen alle fest, dann feuern alle zugleich
@@ -686,7 +691,8 @@ function aiPlan(p) {
   // Munition
   const own = WEAPON_LIST.filter(w => !['item', 'passive', 'toggle', 'dirt'].includes(w.kind) && !w.noAI && ammo(p, w.id) > 0 && (w.id !== 'tsar' || dist > 190) && (w.r < dist - 25 || w.id === 'he75'));
   const special = own.filter(w => w.id !== 'he75');
-  const w = special.length && Math.random() < (p.ai === 1 ? .35 : .65) ? pick(special) : WEAPONS.he75;
+  if (!own.length) p.inv.he75 = 1;
+  const w = special.length && (!ammo(p, 'he75') || Math.random() < (p.ai === 1 ? .35 : .65)) ? pick(special) : WEAPONS.he75;
   p.weapon = w.id;
   if (p.inv.ring > 0 && p.ai >= 2 && foes.some(q => tankDist(q, p.x, p.y - 5) < WEAPONS.ring.r * .6)) {   // Gegner auf Tuchfühlung: Rundumschlag
     p.weapon = 'ring'; S.ai = { angle: p.angle, power: p.power, wait: S.demo ? .5 : .9 }; return;
@@ -723,7 +729,7 @@ function aiAct(p, dt) {
 function aiShop(p) {
   let guard = 0;
   while (guard++ < 12) {
-    const opts = WEAPON_LIST.filter(w => w.price > 0 && w.price <= p.money && w.id !== 'dirt' && !w.noAI && (w.id !== 'fuel') && (w.id !== 'chute' || !(p.inv.chute > 1)) && (w.id !== 'auto' || !(p.inv.auto > 0)) && (w.kind !== 'item' || !(p.inv[w.id] > 0)));
+    const opts = WEAPON_LIST.filter(w => w.price > 0 && w.price <= p.money && (w.id !== 'he75' || p.inv.he75 < 10) && w.id !== 'dirt' && !w.noAI && (w.id !== 'fuel') && (w.id !== 'chute' || !(p.inv.chute > 1)) && (w.id !== 'auto' || !(p.inv.auto > 0)) && (w.kind !== 'item' || !(p.inv[w.id] > 0)));
     if (!opts.length || Math.random() < .12) break;
     buy(p, pick(opts).id);
   }

@@ -47,6 +47,8 @@ const UI = {
     $('qYes').addEventListener('click', () => { if (performance.now() - this.shownAt < 320) return; SFX.click(); $('ask').classList.add('hidden'); const f = this.askFn; this.askFn = null; if (f) f(); });
     $('oopsGo').addEventListener('click', () => location.reload());
     for (const id of ['armory', 'help', 'board']) $(id).addEventListener('click', e => { if (e.target === $(id)) { SFX.click(); id === 'armory' ? $(id).classList.add('hidden') : this.show('menu'); } });
+    tap('shAttack', () => this.shopSection('attack'));
+    tap('shDefense', () => this.shopSection('defense'));
     tap('shUndo', () => this.undoBuy());
     tap('mStart', () => this.showSetup());
     tap('mHelp', () => this.show('help'));
@@ -383,7 +385,7 @@ const UI = {
     this.set('pwLbl', maxPower(p) < 100 ? 'LADUNG · MAX ' + maxPower(p) : 'LADUNG');
     if (this.last.pw !== Math.round(p.power)) { this.last.pw = Math.round(p.power); $('pwBar').firstChild.style.width = p.power + '%'; }
     this.set('fuelTxt', String(Math.floor(p.inv.fuel || 0)));
-    const wd = WEAPONS[p.weapon]; this.set('wName', wd.name.toUpperCase()); this.set('wAmmo', wd.qty === Infinity ? '∞' : '×' + ammo(p, wd.id));
+    const wd = WEAPONS[p.weapon]; this.set('wName', wd.name.toUpperCase()); this.set('wAmmo', ammo(p, wd.id) === Infinity ? '∞' : '×' + ammo(p, wd.id));
     if (this.last.wicon !== p.weapon) { this.last.wicon = p.weapon; drawIcon($('wIcon'), p.weapon); }
     const tb = $('top').offsetHeight + (TABLET ? $('roster').offsetHeight : 0), bb = $('bottom').offsetHeight; if (tb) { V.hudT = tb * V.dpr; V.hudB = bb * V.dpr; }
     if (TABLET) {                                           // Truppenübersicht
@@ -458,27 +460,31 @@ const UI = {
   nextShop() {
     const p = this.shopQueue.shift();
     if (!p) { this.show(null); $('hud').classList.remove('hidden'); SFX.music('battle'); SFX.start(); startRound(); return; }
-    SFX.music('shop'); X.saveShop(); this.shopPlayer = p; this.shopLog = []; $('shGrid').scrollTop = 0; this.renderShop(); this.show('shop');
+    SFX.music('shop'); X.saveShop(); this.shopPlayer = p; this.shopLog = []; this.renderShop(); this.show('shop');
+  },
+  shopSection(section) {
+    for (const [key, id] of [['attack', 'shAttack'], ['defense', 'shDefense']]) {
+      const button = $(id), active = section === key;
+      button.classList.toggle('on', active);
+      button.setAttribute('aria-pressed', String(active));
+      $(button.getAttribute('aria-controls')).classList.toggle('hidden', !active);
+    }
   },
   renderShop() {
-    const p = this.shopPlayer, g = $('shGrid');
+    const p = this.shopPlayer;
     $('shTitle').innerHTML = `DEPOT · <span style="--player:${p.color}">${esc(p.name.toUpperCase())}</span>`;
     $('shDone').textContent = this.shopQueue.length ? 'NÄCHSTER' : 'ABMARSCH';
-    g.replaceChildren();
     this.shopCards = [];
-    const groups = this.inventoryGroups(w => w.price);
-    const sections = [
-      ['STUFENWAHL', items => items.length > 1],
-      ['MUNITION', items => items.length === 1 && !['item', 'toggle', 'passive'].includes(items[0].kind)],
-      ['AUSRÜSTUNG', items => items.length === 1 && ['item', 'toggle', 'passive'].includes(items[0].kind)],
-    ];
-    for (const [title, matches] of sections) {
-      const h = document.createElement('h3'); h.textContent = title; g.append(h);
-      for (const items of groups) if (matches(items)) g.append(this.inventoryCard(items, p, true));
+    const groups = new Map(this.inventoryGroups(w => w.price).map(items => [items[0].id, items]));
+    for (const [section, ids] of Object.entries(DEPOT_ORDER)) {
+      const grid = $(section === 'attack' ? 'shGrid' : 'shDefenseGrid');
+      grid.replaceChildren(...ids.map(id => this.inventoryCard(groups.get(id), p, true, section)));
+      grid.scrollTop = 0;
     }
+    this.shopSection('attack');
     this.refreshShop();
   },
-  inventoryCard(items, player, shopping) {
+  inventoryCard(items, player, shopping, section) {
     const card = document.createElement('article');
     card.className = 'card offer';
     card.innerHTML = '<div class="offerInfo"><canvas width="192" height="192" aria-hidden="true"></canvas><div class="col"><strong class="nm"></strong><span class="ds"></span></div></div><div class="offerActions"><div class="tiers"></div><small></small><button class="btn primary purchase"></button></div>';
@@ -497,10 +503,10 @@ const UI = {
         action.setAttribute('aria-label', w.name + ' · ' + action.textContent);
         return;
       }
-      action.textContent = fmt(w.price);
-      action.setAttribute('aria-label', w.name + ' für ' + fmt(w.price) + ' Sold kaufen');
+      action.innerHTML = '<span>' + w.qty + '×</span> ' + fmt(w.price);
+      action.setAttribute('aria-label', w.qty + '× ' + w.name + ' für ' + fmt(w.price) + ' Sold kaufen');
       action.setAttribute('aria-disabled', String(player.money < w.price));
-      card.querySelector('small').textContent = (w.qty > 1 ? w.qty + ' STK · ' : '') + 'BESITZ ' + own;
+      card.querySelector('small').textContent = 'BESITZ ' + own;
     };
     const choose = w => {
       selected = w;
@@ -534,7 +540,7 @@ const UI = {
         SFX.deny(); card.classList.remove('nope'); void card.offsetWidth; card.classList.add('nope');
       }
     };
-    if (shopping) this.shopCards.push({ items, choose, update });
+    if (shopping) this.shopCards.push({ items, choose, update, section, card });
     choose(selected);
     return card;
   },
@@ -546,7 +552,11 @@ const UI = {
   undoBuy() {
     const p = this.shopPlayer, id = this.shopLog.pop(), w = WEAPONS[id]; if (!p || !w) return;
     p.money += w.price; p.inv[id] = Math.max(0, (p.inv[id] || 0) - w.qty);
-    this.shopCards.find(card => card.items.includes(w)).choose(w); this.refreshShop();
+    const offer = this.shopCards.find(entry => entry.items.includes(w));
+    this.shopSection(offer.section);
+    offer.choose(w);
+    offer.card.scrollIntoView({ block: 'nearest' });
+    this.refreshShop();
   },
 };
 

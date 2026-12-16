@@ -124,6 +124,8 @@ const X = {
     S.cfg = sv.cfg; S.demo = false; S.round = sv.round; S.rounds = sv.cfg.rounds; S.themeSeed = sv.themeSeed;
     for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch', 'beams']) S[k].length = 0;
     S.players = this.unpackPlayers(sv.players); S.cur = null; UI.paused = false; UI.lastCur = null; UI.last = {};
+    // Vor 2.13 gab es für die Standardmunition keinen gespeicherten Bestand.
+    for (const p of S.players) if (p.inv.he75 == null) p.inv.he75 = 99;
     if (sv.stage === 'shop') {
       S.phase = 'idle'; S.liqSrc = []; $('hud').classList.add('hidden');
       UI.shopQueue = S.cfg.unlimited ? [] : S.players.filter(p => !p.ai); UI.nextShop(); return true;

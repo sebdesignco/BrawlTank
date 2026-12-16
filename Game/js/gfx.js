@@ -93,8 +93,13 @@ function drawTank(c, p) {
 
 /* Vorschau für Menüs */
 function drawTankPreview(cn, model, color) {
-  const x = cn.getContext('2d'), m = model, { s, u } = tankMeta(m), k = cn.width / 52;
-  x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, 60, 60); x.translate(22, cn.height / k - 2);
+  const x = cn.getContext('2d'), m = model, { s, u } = tankMeta(m);
+  // Die komplette Silhouette mittig in die Vorschau einpassen.
+  const w = Math.max(s.w, s.px + s.gw - s.gpx) * u;
+  const h = (s.h + Math.max(0, s.gpy + .18 * s.glen - s.py)) * u;
+  const k = .94 * Math.min(cn.width / w, cn.height / h);
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cn.width, cn.height);
+  x.setTransform(k, 0, 0, k, (cn.width - w * k + m.L * k) / 2, (cn.height + h * k) / 2 - SINK * k);
   const pl = pivotLocal(m); x.save(); x.translate(pl.x, pl.y); x.rotate(-.18); drawGun(x, m, color, 0, false, false); x.restore();
   x.drawImage(tinted('tank_' + m.id, color, false), -s.w * u / 2, -s.h * u + SINK, s.w * u, s.h * u);
 }

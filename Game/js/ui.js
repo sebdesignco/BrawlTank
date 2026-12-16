@@ -6,17 +6,19 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 const UI = {
   held: {}, paused: false, speed: 1, shopQueue: [], shopPlayer: null, drag: null, last: {},
-  cfg: null,
+  cfg: null, advOpen: true,
 
   defaults() {
-    return { rounds: 5, wind: 0, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 0, weather: 0, events: 0, money: 50000, theme: 'random', count: 4, v: 2,
+    return { rounds: 5, wind: 0, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 1, weather: 0, events: 0, money: 100000, theme: 'random', count: 4, v: 3,
       players: COLORS.map((c, i) => ({ name: NAMES[i] || AI_NAMES[i - 4], ai: i < 4 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id, por: (i + 7) % 8 })) };
   },
 
   init() {
     cv = $('cv'); ctx = cv.getContext('2d'); $('ver').textContent = $('loadVer').textContent = 'Version ' + VERSION;
     try { this.cfg = JSON.parse(localStorage.getItem('brawltank.cfg')); SFX.on = localStorage.getItem('brawltank.sound') !== '0'; } catch (e) { }
-    if (!this.cfg || !Array.isArray(this.cfg.players) || this.cfg.players.length !== COLORS.length || this.cfg.v !== 2) this.cfg = this.defaults();
+    if (!this.cfg || !Array.isArray(this.cfg.players) || this.cfg.players.length !== COLORS.length) this.cfg = this.defaults();
+    // Bei der Umstellung nur die Regeln erneuern, die Spielerliste bleibt erhalten.
+    else if (this.cfg.v !== 3) this.cfg = { ...this.defaults(), players: this.cfg.players };
     this.cleanCfg();
     this.resize(); window.addEventListener('resize', () => this.resize());
     for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(ev, () => SFX.init(), { passive: true, capture: true });
@@ -133,9 +135,8 @@ const UI = {
   /* Gespeicherte Einstellungen können beschädigt oder von einem älteren Stand sein – alles auf gültige Werte zurückführen */
   cleanCfg() {
     const c = this.cfg, d = this.defaults(), pick = (v, list, def) => list.includes(v) ? v : def;
-    c.count = pick(c.count, [2, 3, 4, 5, 6], 4); c.rounds = pick(c.rounds, [3, 5, 10], 5); c.wind = pick(c.wind, [0, 1, 2], 0); c.money = pick(c.money, [25000, 50000, 100000], 50000);
-    // Ältere Aufstellungen speicherten auch die voreingestellte Brise je Zug.
-    if (c.weather === undefined && c.wind === 1 && !c.windFix) c.wind = 0;
+    c.count = pick(c.count, [2, 3, 4, 5, 6], 4); c.rounds = pick(c.rounds, [3, 5, 10], 5); c.wind = pick(c.wind, [0, 1, 2], 0); c.money = pick(c.money, [25000, 50000, 100000], d.money);
+    c.trace = pick(c.trace, [0, 1], d.trace);
     c.weather = pick(c.weather, [0, 1], 0); c.events = pick(c.events, [0, 1], 0);
     c.walls = pick(c.walls | 0, [0, 1, 2, 3, 4], 0); c.theme = pick(c.theme, ['random', ...THEMES.map(t => t.id)], 'random');
     c.players.forEach((p, i) => {
@@ -209,32 +210,30 @@ const UI = {
     this.seg('oWeather', [0, 1], c.weather, v => ['AUS', 'AN'][v], v => c.weather = v);
     this.seg('oEvents', [0, 1], c.events, v => ['AUS', 'AN'][v], v => c.events = v);
     this.seg('oStock', [0, 1], c.unlimited | 0, v => ['DEPOT', 'ALLES'][v], v => c.unlimited = v);
-    if (!(c.money >= 10000)) c.money = 50000;
     this.seg('oMoney', [25000, 50000, 100000], c.money, v => v / 1000 + 'K', v => c.money = v);
     const th = THEMES.find(t => t.id === c.theme); $('oTheme').textContent = th ? th.name.toUpperCase() : 'WECHSELND';
     $('setup').classList.toggle('advOpen', !!this.advOpen); $('oMore').innerHTML = this.advOpen ? 'WENIGER REGELN <i class="tri u"></i>' : 'WEITERE REGELN <i class="tri d"></i>'; $('oMore').setAttribute('aria-expanded', String(!!this.advOpen));
-    $('oSum').textContent = ['Wind: ' + ['aus', 'Brise', 'Sturm'][c.wind], ['Reihum', 'Salve'][c.sync | 0], 'Arsenal: ' + ['Depot', 'alles'][c.unlimited | 0], 'Grenze: ' + ['offen', 'Prallwand', 'Umlauf', 'Beton', 'Zufall'][c.walls | 0], 'Wetter ' + (c.weather ? 'an' : 'aus'), 'Ereignisse ' + (c.events ? 'an' : 'aus')].join(' · ');
+    $('oSum').textContent = ['Wind: ' + ['aus', 'Brise', 'Sturm'][c.wind], ['Reihum', 'Salve'][c.sync | 0], 'Arsenal: ' + ['Depot', 'alles'][c.unlimited | 0], 'Grenze: ' + ['offen', 'Prallwand', 'Umlauf', 'Beton', 'Zufall'][c.walls | 0], 'Flugbahnen ' + (c.trace ? 'an' : 'aus'), 'Wetter ' + (c.weather ? 'an' : 'aus'), 'Ereignisse ' + (c.events ? 'an' : 'aus')].join(' · ');
     const list = $('plist'); list.innerHTML = '';
     c.players.slice(0, c.count).forEach((p, i) => {
       const row = document.createElement('div'); row.className = 'prow';
-      const chip = document.createElement('i'); chip.style.background = p.color;
-      if (p.por === undefined) p.por = (i + 7) % 8;
-      const po = document.createElement('img'); po.className = 'por'; po.src = `assets/por_${p.por}.jpg`; po.alt = ''; po.alt = 'Porträt wechseln'; po.onclick = () => { SFX.click(); p.por = (p.por + 1) % 8; this.renderSetup(); };
-      const cn = document.createElement('canvas'); cn.width = 198; cn.height = 102; drawTankPreview(cn, TANKS.find(t => t.id === p.model), p.color);
-      const sw = document.createElement('button'); sw.className = 'swatch'; sw.style.background = p.color; sw.setAttribute('aria-label', 'Farbe wechseln');
+      const model = TANKS.find(t => t.id === p.model);
+      const cn = document.createElement('canvas'); cn.width = 480; cn.height = 216; drawTankPreview(cn, model, p.color);
+      const sw = document.createElement('button'); sw.className = 'swatch'; sw.style.setProperty('--player', p.color);
+      sw.setAttribute('aria-label', 'Farbe wechseln, Kommandant ' + (i + 1)); sw.title = 'Panzerfarbe wechseln'; sw.append(cn);
       const nextColor = () => { SFX.click(); const used = c.players.slice(0, c.count).filter(q => q !== p).map(q => q.color.toLowerCase()); let k = PALETTE.indexOf(p.color.toLowerCase()); for (let n = 0; n < PALETTE.length; n++) { k = (k + 1) % PALETTE.length; if (!used.includes(PALETTE[k])) break; } p.color = PALETTE[k]; this.renderSetup(); };
-      sw.onclick = nextColor; cn.onclick = nextColor;
+      sw.onclick = nextColor;
       const inp = document.createElement('input'); inp.value = p.name; inp.maxLength = 12; inp.autocapitalize = 'words'; inp.autocomplete = 'off'; inp.spellcheck = false;
       inp.enterKeyHint = 'done'; inp.setAttribute('aria-label', 'Name Kommandant ' + (i + 1));
       inp.oninput = () => p.name = inp.value;
       inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
       inp.onfocus = () => { try { inp.select(); } catch (e) { } };
       inp.onblur = () => { p.name = inp.value = inp.value.trim().replace(/\s+/g, ' '); window.scrollTo(0, 0); };   // nach der Bildschirmtastatur wieder an den Anfang – sonst bleibt die Seite verschoben
-      const tk = document.createElement('button'); tk.className = 'btn tk'; const model = TANKS.find(t => t.id === p.model); tk.textContent = model.name.toUpperCase(); tk.setAttribute('aria-label', 'Panzer: ' + model.name);
+      const tk = document.createElement('button'); tk.className = 'btn tk'; tk.textContent = model.name.toUpperCase(); tk.setAttribute('aria-label', 'Panzer: ' + model.name);
       tk.onclick = () => { SFX.click(); p.model = TANKS[(TANKS.indexOf(model) + 1) % TANKS.length].id; this.renderSetup(); };
       const ty = document.createElement('button'); ty.className = 'btn ty'; ty.textContent = AI_LEVELS[p.ai].toUpperCase();
       ty.onclick = () => { SFX.click(); p.ai = (p.ai + 1) % 4; this.renderSetup(); };
-      po.style.borderColor = p.color; row.append(po, sw, cn, inp, tk, ty); list.appendChild(row);
+      row.append(sw, inp, tk, ty); list.appendChild(row);
     });
   },
   /* Leere Namen füllen, gleiche Namen unterscheidbar machen – Bestenliste und Banner hängen am Namen */

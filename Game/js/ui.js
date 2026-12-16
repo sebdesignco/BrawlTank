@@ -14,13 +14,17 @@ const UI = {
   },
 
   init() {
-    cv = $('cv'); ctx = cv.getContext('2d'); $('ver').textContent = $('loadVer').textContent = 'Version ' + VERSION;
+    cv = $('cv'); ctx = cv.getContext('2d'); $('ver').textContent = 'Version ' + VERSION;
     try { this.cfg = JSON.parse(localStorage.getItem('brawltank.cfg')); SFX.on = localStorage.getItem('brawltank.sound') !== '0'; } catch (e) { }
     if (!this.cfg || !Array.isArray(this.cfg.players) || this.cfg.players.length !== COLORS.length) this.cfg = this.defaults();
     // Bei der Umstellung nur die Regeln erneuern, die Spielerliste bleibt erhalten.
     else if (this.cfg.v !== 3) this.cfg = { ...this.defaults(), players: this.cfg.players };
     this.cleanCfg();
     this.resize(); window.addEventListener('resize', () => this.resize());
+    // Die Titelmusik schon während des Ladens anfordern. Bei blockiertem
+    // Autoplay entsperrt die erste Eingabe denselben AudioContext.
+    SFX.music('menu');
+    try { SFX.init(); } catch (e) { /* Erneuter Versuch bei Benutzereingabe */ }
     for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(ev, () => SFX.init(), { passive: true, capture: true });
     for (const ev of ['blur', 'pagehide']) window.addEventListener(ev, () => SFX.silence());
     document.addEventListener('visibilitychange', () => { if (document.hidden) SFX.silence(); });
@@ -129,7 +133,18 @@ const UI = {
       try { render(); this.sync(); } catch (e) { this.fail(e); }
       requestAnimationFrame(frame);
     };
-    loadAssets(f => { $('loadBar').style.width = Math.round(f * 100) + '%'; }).then(() => { $('loading').classList.add('hidden'); this.toMenu(); requestAnimationFrame(frame); });
+    loadAssets(f => {
+      const percent = Math.round(f * 100);
+      $('loadBar').style.width = percent + '%';
+      $('loadTrack').setAttribute('aria-valuenow', percent);
+    }).then(() => {
+      this.toMenu(true);
+      requestAnimationFrame(t => {
+        frame(t);
+        document.body.classList.remove('booting');
+        $('menu').setAttribute('aria-busy', 'false');
+      });
+    });
   },
 
   /* Gespeicherte Einstellungen können beschädigt oder von einem älteren Stand sein – alles auf gültige Werte zurückführen */
@@ -165,8 +180,8 @@ const UI = {
   resize() {
     V.dpr = Math.min(3, window.devicePixelRatio || 1);
     V.cw = cv.width = Math.round(window.innerWidth * V.dpr); V.ch = cv.height = Math.round(window.innerHeight * V.dpr);
-    const hs = location.hash, was = TABLET;                  // #ipad / #iphone erzwingt die Variante
-    TABLET = hs === '#ipad' ? true : hs === '#iphone' ? false : Math.min(window.innerWidth, window.innerHeight) >= 600;
+    const was = TABLET;
+    TABLET = window.tabletLayout();
     document.body.classList.toggle('tablet', TABLET);
     V.sc0 = V.ch / VIEW_H; V.hudT = (TABLET ? 92 : 44) * V.dpr; V.hudB = (TABLET ? 92 : 64) * V.dpr;
     if (was !== TABLET) this.last = {};
@@ -182,8 +197,8 @@ const UI = {
     ($('mSound').querySelector('span') || $('mSound')).textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS');
   },
 
-  toMenu() {
-    this.endSkip(); this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music(null);
+  toMenu(startup = false) {
+    this.endSkip(); this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); if (!startup) SFX.music(null);
     const sv = X.hasSave(); $('mResume').classList.toggle('hidden', !sv); $('mStart').textContent = sv ? 'NEUES GEFECHT' : 'GEFECHT STARTEN'; $('mStart').classList.toggle('primary', !sv);
     S.themeSeed = (Math.random() * 5) | 0;
     newMatch({ demo: true, rounds: 1e9, wind: 1, money: 0, theme: 'random',
@@ -195,6 +210,12 @@ const UI = {
   seg(id, vals, cur, label, set) {
     const el = $(id); el.innerHTML = '';
     vals.forEach(v => { const b = document.createElement('button'); b.className = 'btn' + (v === cur ? ' on' : ''); b.textContent = label(v); b.onclick = () => { SFX.click(); set(v); this.renderSetup(); }; el.appendChild(b); });
+  },
+  playerIcon(level) {
+    const person = '<circle cx="12" cy="7" r="5.6"/><path d="M1 22v-2c0-4 4-6.5 8-7a8 8 0 0 0 6 0c4 .5 8 3 8 7v2Z"/>';
+    const robot = '<path d="M11 6V4a2 2 0 1 1 2 0v2h5q4 0 4 4v1h2v7h-2v1q0 3-4 3H6q-4 0-4-3v-1H0v-7h2v-1q0-4 4-4Z"/><rect x="5" y="10" width="14" height="7" rx="3" fill="#121d35"/><path d="M8 12h2v3H8zm6 0h2v3h-2z"/>';
+    const star = '<svg aria-hidden="true" class="rank" viewBox="0 0 20 20"><path d="m10 1 2.7 5.8 6.3.8-4.6 4.5 1.1 6.3-5.5-3-5.5 3 1.1-6.3L1 7.6l6.3-.8Z"/></svg>';
+    return '<svg aria-hidden="true" class="pilot" viewBox="0 0 24 24">' + (level ? robot : person) + '</svg>' + star.repeat(level);
   },
   renderSetup() {
     const c = this.cfg;
@@ -231,7 +252,9 @@ const UI = {
       inp.onblur = () => { p.name = inp.value = inp.value.trim().replace(/\s+/g, ' '); window.scrollTo(0, 0); };   // nach der Bildschirmtastatur wieder an den Anfang – sonst bleibt die Seite verschoben
       const tk = document.createElement('button'); tk.className = 'btn tk'; tk.textContent = model.name.toUpperCase(); tk.setAttribute('aria-label', 'Panzer: ' + model.name);
       tk.onclick = () => { SFX.click(); p.model = TANKS[(TANKS.indexOf(model) + 1) % TANKS.length].id; this.renderSetup(); };
-      const ty = document.createElement('button'); ty.className = 'btn ty'; ty.textContent = AI_LEVELS[p.ai].toUpperCase();
+      const ty = document.createElement('button'); ty.className = 'btn ty'; ty.title = AI_LEVELS[p.ai];
+      ty.setAttribute('aria-label', AI_LEVELS[p.ai] + ' – Spielertyp wechseln, Kommandant ' + (i + 1));
+      ty.innerHTML = this.playerIcon(p.ai);
       ty.onclick = () => { SFX.click(); p.ai = (p.ai + 1) % 4; this.renderSetup(); };
       row.append(sw, inp, tk, ty); list.appendChild(row);
     });

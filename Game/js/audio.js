@@ -38,15 +38,18 @@ const SFX = {
   },
   /* Aufgenommene Klänge (assets/snd). Solange eine Datei fehlt oder noch lädt, springt die Synthese unten ein. */
   buf: {}, last: {}, loops: {}, want: null, cur: null,
-  FILES: ['shot1', 'shot2', 'rocket', 'fly_shell', 'fly_heavy', 'fly_rocket', 'fly_missile', 'fly_bomb', 'fly_tumble', 'fly_light', 'boom_s1', 'boom_s2', 'boom_l1', 'boom_l2', 'nuke', 'burn', 'plane', 'drive', 'clang', 'wreck', 'laser', 'thud', 'win', 'mus_menu', 'mus_battle', 'mus_shop', 'mus_victory',
+  FILES: ['shot1', 'shot2', 'rocket', 'fly_shell', 'fly_heavy', 'fly_rocket', 'fly_missile', 'fly_bomb', 'fly_tumble', 'fly_light', 'boom_s1', 'boom_s2', 'boom_l1', 'boom_l2', 'nuke', 'burn', 'plane', 'drive', 'clang', 'wreck', 'laser', 'thud', 'win', 'mus_battle', 'mus_shop', 'mus_victory',
     'ui_click', 'ui_buy', 'ui_deny', 'ui_turn', 'aim', 'crank', 'roll', 'hop', 'split', 'dig', 'dirt', 'slide', 'chute', 'repair', 'armor', 'drone', 'dronegun', 'fire', 'wind', 'start', 'dozer',
     'rain', 'thunder', 'birds', 'treefall', 'collapse', 'crate', 'pickup', 'gust',
     'amb_steppe', 'amb_cold', 'amb_desert', 'amb_night', 'amb_city', 'amb_jungle', 'amb_coast'],
   load() {
     const VK = { fire: 5, hit: 2, kill: 2, miss: 2, die: 3 }, files = this.FILES.slice();
     for (let v = 0; v < 3; v++) for (const k in VK) for (let i = 0; i < VK[k]; i++) files.push('v' + v + '_' + k + i);
-    for (const n of files) fetch('assets/snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no)))
+    // Musik zuerst, danach die Bilder der Startansicht und die übrigen Effekte.
+    const loadOne = n => fetch('assets/snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no)))
       .then(b => { this.buf[n] = b; if (n === 'mus_' + this.want) this.music(this.want); }).catch(() => { });
+    loadOne('mus_menu');
+    setTimeout(() => files.forEach(loadOne), 0);
   },
   play(n, vol = 1, rate = 1, delay = 0) {
     if (!this.ok()) return true;

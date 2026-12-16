@@ -58,7 +58,6 @@ b { font-weight: 700; letter-spacing: .04em; }
 #right { flex: 1; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 #money, .cash { font-size: 18px; color: var(--amber); }
 #btnPause, #btnZoom { width: 32px; height: 28px; font-size: 13px; }
-#loading { background: #0c0d0a; z-index: 5; }
 #bottom { position: absolute; bottom: 0; left: 0; right: 0; padding: 7px calc(10px + var(--sr)) calc(6px + var(--sb)) calc(10px + var(--sl)); display: flex; align-items: center; gap: 8px; pointer-events: auto; border-width: 1px 0 0; }
 #bottom.locked { filter: saturate(.5) brightness(.75); pointer-events: none; }
 .grp { display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,.28); border: 1px solid rgba(0,0,0,.5); border-radius: 5px; padding: 4px; }
@@ -79,6 +78,19 @@ b { font-weight: 700; letter-spacing: .04em; }
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(10px + var(--st)) calc(14px + var(--sr)) calc(10px + var(--sb)) calc(14px + var(--sl)); }
 .screen.dim { background: rgba(8,9,6,.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 #menu { background: radial-gradient(ellipse at center, rgba(8,9,6,.15) 0%, rgba(8,9,6,.7) 100%); gap: 18px; }
+/* Ein Menü vom ersten Bild bis zur spielbereiten Demo. */
+body { background: #101725 url(../assets/title.jpg) center / cover no-repeat; }
+#menu .menuBtns { position: relative; }
+#loadTrack { display: none; position: absolute; width: min(75%, 240px); top: 50%; left: 50%; transform: translate(-50%, -50%); }
+#loadBar { width: 0; background: var(--amber); }
+.booting #loadTrack { display: block; }
+.booting #menu .btn { visibility: hidden; }
+.booting #cv { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  #cv { transition: opacity .65s ease; }
+  #menu .btn { transition: opacity .2s ease; }
+  .booting #menu .btn { opacity: 0; }
+}
 .logo { width: min(94%, 118vh, 570px); filter: drop-shadow(0 5px 6px rgba(0,0,0,.52)); }
 .wordmark { display: block; width: 100%; height: auto; }
 .l2 { display: flex; align-items: center; justify-content: center; gap: .85em; font-size: clamp(14px, 4.5vh, 21px); letter-spacing: .38em; font-weight: 700; color: #fff3cb; line-height: 1.3; padding-left: .38em; text-shadow: 0 2px 3px #101211; }
@@ -127,6 +139,11 @@ b { font-weight: 700; letter-spacing: .04em; }
 }
 .prow .swatch:active { filter: brightness(1.25); }
 .prow canvas { position: absolute; width: 94%; height: 95%; object-fit: contain; pointer-events: none; }
+.prow .ty { display: flex; align-items: center; justify-content: center; gap: .09em; }
+.ty svg { flex: none; filter: drop-shadow(0 1px 0 #111829); pointer-events: none; }
+.ty .pilot { width: 1.45em; height: 1.45em; fill: white; }
+.ty .rank { width: 1.05em; height: 1.05em; fill: #ffda36; stroke: #643900; stroke-width: 1; }
+.ty .pilot + .rank { margin-left: .22em; }
 .prow input {
   grid-column: span 2; width: 100%; min-width: 0; background: #101b2d;
   border: 1px solid var(--edge); border-radius: 5px; padding: 2px 9px;
@@ -277,9 +294,6 @@ body:not(.tablet) #wName { white-space: normal; overflow-wrap: anywhere; display
 #result.final #rArt { display: block; height: 96px; background: #000 url(../assets/victory.jpg) center 35% / cover; position: relative; border-bottom: 1px solid #000; }
 #result.final #rArt .por { position: absolute; left: 12px; bottom: 8px; width: 64px; height: 64px; border-color: var(--amber); box-shadow: 0 2px 8px rgba(0,0,0,.7); }
 #result.final #rSub { padding-top: 8px; }
-#loading { background: #0c0d0a url(../assets/title.jpg) center / cover; }
-#loading::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(8,9,6,.25), rgba(8,9,6,.75)); }
-#loading > * { position: relative; }
 body.tablet .por { width: 42px; height: 42px; } body.tablet #whoPor { width: 46px; height: 46px; }
 body.tablet #result.final #rArt { height: 170px; } body.tablet #result.final #rArt .por { width: 96px; height: 96px; }
 #whoChip { display: none; } #whoPor { border-width: 2px; border-style: solid; }
@@ -296,7 +310,7 @@ body.tablet #whoPor { width: 46px; height: 46px; }
 body.tablet #btnFire { width: 88px; height: 88px; font-size: 21px; margin: -8px 0; }
 
 /* Farbwahl und Versionsanzeige */
-#ver { color: var(--amber); } #loadVer { margin-top: 10px; font-size: 12px; letter-spacing: .2em; color: var(--txt); text-shadow: 0 1px 2px #000; }
+#ver { color: var(--amber); }
 
 /* Auszeichnungen, Bestenliste */
 #rAwards { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 6px; }

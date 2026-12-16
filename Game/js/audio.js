@@ -49,7 +49,8 @@ const SFX = {
     const loadOne = n => fetch('assets/snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => new Promise((ok, no) => this.ctx.decodeAudioData(a, ok, no)))
       .then(b => { this.buf[n] = b; if (n === 'mus_' + this.want) this.music(this.want); }).catch(() => { });
     loadOne('mus_menu');
-    setTimeout(() => files.forEach(loadOne), 0);
+    const drain = async () => { while (files.length) await loadOne(files.shift()); };
+    setTimeout(() => { drain(); drain(); }, 0);
   },
   play(n, vol = 1, rate = 1, delay = 0) {
     if (!this.ok()) return true;

@@ -457,3 +457,35 @@ body.tablet #btnSkip { bottom: calc(124px + var(--sb)); font-size: 21px; padding
 @media (max-height: 360px) {
   #oSum { margin-top: 4px; font-size: 11px; line-height: 1.15; }
 }
+
+/* Depot: Stufe ansehen und Artikel kaufen sind getrennte Aktionen. */
+#shGrid { grid-auto-rows: max-content; align-content: start; }
+#shGrid h3 { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 4px 0 0; font-size: 15px; letter-spacing: .12em; color: var(--amber); }
+#shGrid h3::after { content: ''; flex: 1; height: 1px; background: #ffffff36; }
+#shGrid .offer { flex-direction: column; align-items: stretch; justify-content: space-between; cursor: default; min-width: 0; padding: 8px; gap: 7px; }
+.offerInfo, .offerActions, .tiers { display: flex; align-items: center; gap: 6px; }
+.offerInfo { flex: 1; }
+.offerInfo .nm { overflow-wrap: anywhere; }
+#shGrid canvas { width: 62px; height: 62px; }
+.offerActions { justify-content: space-between; }
+.offerActions small { letter-spacing: .05em; text-align: center; line-height: 1.15; }
+.tiers { gap: 3px; }
+.tiers:empty { display: none; }
+.offer .btn { font: 700 16px "Barlow Condensed", sans-serif; min-height: 33px; padding: 1px 5px 4px; letter-spacing: .02em; }
+.tiers .btn { min-width: 31px; }
+.tiers [aria-pressed=true] { --face: #40b0ff; --lower: #1978dd; --rim: #1151a3; border-color: #9cdeff; }
+.offer .purchase { min-width: 72px; }
+.purchase[aria-disabled=true] { --face: #495872; --lower: #37445d; --rim: #25334e; color: #ffc2b6; text-shadow: 0 1px var(--edge); }
+body.tablet #shGrid canvas { width: 78px; height: 78px; }
+body.tablet .offer .btn { min-height: 39px; font-size: 18px; padding: 2px 6px 5px; }
+body.tablet .tiers .btn { min-width: 36px; }
+body.tablet .offer .purchase { min-width: 83px; }
+@media (max-width: 940px) { body.tablet #shGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  #shGrid { gap: 6px; padding: 6px; }
+  #shGrid .offer { padding: 6px; }
+  #shGrid canvas { width: 50px; height: 50px; }
+  .offerActions { gap: 3px; }
+  .tiers .btn { min-width: 27px; }
+  .offer .purchase { min-width: 60px; }
+}

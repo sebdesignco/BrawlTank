@@ -470,20 +470,77 @@ const UI = {
     SFX.music('shop'); X.saveShop(); this.shopPlayer = p; this.shopLog = []; $('shGrid').scrollTop = 0; this.renderShop(); this.show('shop');
   },
   renderShop() {
-    const p = this.shopPlayer, g = $('shGrid'), top = g.scrollTop; g.innerHTML = '';
-    $('shTitle').innerHTML = `DEPOT · <span style="--player:${p.color}">${esc(p.name.toUpperCase())}</span>`; $('shMoney').textContent = fmt(p.money) + ' SOLD';
+    const p = this.shopPlayer, g = $('shGrid');
+    $('shTitle').innerHTML = `DEPOT · <span style="--player:${p.color}">${esc(p.name.toUpperCase())}</span>`;
     $('shDone').textContent = this.shopQueue.length ? 'NÄCHSTER' : 'ABMARSCH';
-    WEAPON_LIST.filter(w => w.price > 0).forEach(w => {
-      const own = Math.floor(p.inv[w.id] || 0);
-      const b = this.card(w, `<b>${fmt(w.price)}</b><small>${w.qty > 1 ? w.qty + ' STK · ' : ''}BESITZ ${own}</small>`, p.money < w.price ? 'off' : '');
-      b.onclick = () => { if (buy(p, w.id)) { this.shopLog.push(w.id); SFX.buy(); haptic('light'); this.renderShop(); } else { SFX.deny(); b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); } };
-      g.appendChild(b);
-    });
-    g.scrollTop = top; $('shUndo').disabled = !this.shopLog.length;
+    g.replaceChildren();
+    this.shopCards = [];
+    const groups = new Map();
+    for (const w of WEAPON_LIST) {
+      if (!w.price) continue;
+      const key = w.tier ? (w.kind === 'item' ? 'shield' : w.kind) : w.id;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(w);
+    }
+    const sections = [
+      ['STUFENWAHL', items => items.length > 1],
+      ['MUNITION', items => items.length === 1 && !['item', 'toggle', 'passive'].includes(items[0].kind)],
+      ['AUSRÜSTUNG', items => items.length === 1 && ['item', 'toggle', 'passive'].includes(items[0].kind)],
+    ];
+    for (const [title, matches] of sections) {
+      const h = document.createElement('h3'); h.textContent = title; g.append(h);
+      for (const items of groups.values()) if (matches(items)) g.append(this.shopCard(items));
+    }
+    this.refreshShop();
+  },
+  shopCard(items) {
+    const card = document.createElement('article');
+    card.className = 'card offer';
+    card.innerHTML = '<div class="offerInfo"><canvas width="192" height="192" aria-hidden="true"></canvas><div class="col"><strong class="nm"></strong><span class="ds"></span></div></div><div class="offerActions"><div class="tiers"></div><small></small><button class="btn primary purchase"></button></div>';
+    const player = this.shopPlayer, tiers = card.querySelector('.tiers'), price = card.querySelector('.purchase');
+    let selected = items[0];
+    const update = () => {
+      const w = selected, own = Math.floor(player.inv[w.id] || 0);
+      price.textContent = fmt(w.price);
+      price.setAttribute('aria-label', w.name + ' für ' + fmt(w.price) + ' Sold kaufen');
+      price.setAttribute('aria-disabled', String(player.money < w.price));
+      card.querySelector('small').textContent = (w.qty > 1 ? w.qty + ' STK · ' : '') + 'BESITZ ' + own;
+    };
+    const choose = w => {
+      selected = w;
+      card.querySelector('.nm').textContent = w.name.toUpperCase();
+      card.querySelector('.ds').textContent = w.desc;
+      Array.from(tiers.children).forEach((btn, i) => btn.setAttribute('aria-pressed', String(items[i] === w)));
+      drawIcon(card.querySelector('canvas'), w.id);
+      update();
+    };
+    if (items.length > 1) for (const w of items) {
+      const b = document.createElement('button');
+      b.className = 'btn'; b.textContent = ['I', 'II', 'III'][w.tier - 1];
+      b.setAttribute('aria-label', 'Stufe ' + w.tier + ' · ' + w.name);
+      b.onclick = () => { SFX.click(); choose(w); };
+      tiers.append(b);
+    }
+    price.onclick = () => {
+      if (buy(player, selected.id)) {
+        this.shopLog.push(selected.id); SFX.buy(); haptic('light'); this.refreshShop();
+      } else {
+        SFX.deny(); card.classList.remove('nope'); void card.offsetWidth; card.classList.add('nope');
+      }
+    };
+    this.shopCards.push({ items, choose, update });
+    choose(selected);
+    return card;
+  },
+  refreshShop() {
+    $('shMoney').textContent = fmt(this.shopPlayer.money) + ' SOLD';
+    $('shUndo').disabled = !this.shopLog.length;
+    this.shopCards.forEach(card => card.update());
   },
   undoBuy() {
     const p = this.shopPlayer, id = this.shopLog.pop(), w = WEAPONS[id]; if (!p || !w) return;
-    p.money += w.price; p.inv[id] = Math.max(0, (p.inv[id] || 0) - w.qty); this.renderShop();
+    p.money += w.price; p.inv[id] = Math.max(0, (p.inv[id] || 0) - w.qty);
+    this.shopCards.find(card => card.items.includes(w)).choose(w); this.refreshShop();
   },
 };
 

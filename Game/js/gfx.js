@@ -16,29 +16,52 @@ function poly(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let 
 function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
 /* ---------- Assets ---------- */
-const ITEM_ART = ['repair', 'shield', 'shield2', 'shield3', 'drone', 'auto', 'chute', 'fuel', 'he75', 'he88', 'roller', 'bounce', 'bunker', 'katjuscha', 'napalm', 'cluster', 'v2', 'guided', 'laser', 'hail', 'ring', 'airstrike', 'tsar', 'dirt', 'clear', 'mole'];
+// Je Bogen vier Spalten und zwei Zeilen. Die Schlüssel entsprechen dem Inventar.
+const DEPOT_SHEETS = [["roller1","roller","roller3","bounce","mole1","mole","mole3","bunker"],
+  ["napalm","napalm2","cluster","cluster2","hail","hail2","he88","katjuscha"],
+  ["shield","shield2","shield3","repair","drone","auto","chute","fuel"],
+  ["v2","guided","laser","ring","airstrike","tsar","dirt","clear"]];
+const DEPOT_ART = new Map();
+DEPOT_SHEETS.forEach((ids, sheet) => ids.forEach((id, i) => DEPOT_ART.set(id, { sheet, col: i % 4, row: i >> 2 })));
+const ITEM_ART = ['he75', 'chute', 'drone', 'roller'];
 const ok = k => IMG[k] && IMG[k].naturalWidth ? IMG[k] : null;
 function loadAssets(onProgress) {
   const files = { plane: 'plane.png', keyart: 'keyart.jpg', fx_boom: 'fx_boom.webp', fx_nuke: 'fx_nuke.webp' };
   for (const t of TANKS) { files['tank_' + t.id] = `tank_${t.id}.png`; files['gun_' + t.id] = `tank_${t.id}_gun.png`; }
   for (const n of Object.keys(SPRITE_META.props)) files['prop_' + n] = `prop_${n}.png`;
+  DEPOT_SHEETS.forEach((_, i) => { files['depot_' + i] = 'depot_' + i + '.png'; });
   for (const n of ITEM_ART) files['item_' + n] = `item_${n}.png`;
   for (const t of TANKS) files['wreck_' + t.id] = `wreck_${t.id}.png`;
   for (const n of ['shell', 'rocket', 'missile', 'v2', 'bomb', 'tsar', 'napalm', 'cluster', 'bunker', 'mole', 'bomblet', 'bounce']) files['proj_' + n] = `proj_${n}.png`;
   for (let i = 1; i <= 3; i++) files['armor_' + i] = `armor_${i}.png`;
   for (const th of THEMES) { files['bg_' + th.id] = `bg_${th.id}.jpg`; files['soil_' + th.soilTex] = `soil_${th.soilTex}.jpg`; }
-  const keys = Object.keys(files); let done = 0;
-  return Promise.all(keys.map(k => new Promise(res => {
-    const im = new Image(); im.onload = im.onerror = () => { done++; onProgress && onProgress(done / keys.length); res(); };
-    im.src = 'assets/' + files[k]; IMG[k] = im;
-  })));
+  const queue = Object.keys(files), total = queue.length;
+  let done = 0;
+  async function loadNext() {
+    while (queue.length) {
+      const key = queue.shift(), path = 'assets/' + files[key];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const im = IMG[key] = new Image();
+        const loaded = await new Promise(resolve => {
+          im.onload = () => resolve(true);
+          im.onerror = () => resolve(false);
+          im.src = path + (attempt ? '?retry=1' : '');
+        });
+        if (loaded) break;
+      }
+      done++; if (onProgress) onProgress(done / total);
+    }
+  }
+  return Promise.all(Array.from({ length: 5 }, loadNext));
 }
 
 /* Sprite in Spielerfarbe einfärben (Farbton übernehmen, Zeichnung/Verwitterung bleibt) */
 function tinted(key, color, wreck) {
   const ck = key + color + (wreck ? 'w' : '');
   if (tintCache[ck]) return tintCache[ck];
-  const im = IMG[key], c = document.createElement('canvas'); c.width = im.naturalWidth || 1; c.height = im.naturalHeight || 1;
+  const im = ok(key), c = document.createElement('canvas');
+  if (!im) { c.width = c.height = 1; return tintCache[ck] = c; }
+  c.width = im.naturalWidth; c.height = im.naturalHeight;
   const x = c.getContext('2d'); x.drawImage(im, 0, 0);
   if (wreck) { x.globalCompositeOperation = 'multiply'; x.fillStyle = '#3a3531'; x.fillRect(0, 0, c.width, c.height); }
   else {
@@ -488,7 +511,12 @@ function drawMinimap(c) {
 /* ---------- Symbole für Munition ---------- */
 function drawIcon(cnv, id) {
   const c = cnv.getContext('2d'), s = cnv.width / 24, wd = WEAPONS[id] || {}, art = ok('item_' + id) || ok('item_' + (wd.icon || id)); id = wd.icon || id; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, 24, 24);
-  if (art) { c.imageSmoothingQuality = 'high'; c.drawImage(art, 1, 1, 22, 22); }
+  const tile = DEPOT_ART.get(wd.id), img = tile && ok('depot_' + tile.sheet);
+  c.imageSmoothingQuality = 'high';
+  if (img) {
+    const tw = img.naturalWidth / 4, th = img.naturalHeight / 2;
+    c.drawImage(img, tile.col * tw, tile.row * th, tw, th, 0, 0, 24, 24);
+  } else if (art) c.drawImage(art, 1, 1, 22, 22);
   else {
   c.lineCap = 'round'; c.lineJoin = 'round';
   const shell = (col, tip, k = 1) => { c.save(); c.translate(12, 12); c.rotate(-.7); c.scale(k, k); c.fillStyle = col; rrect(c, -8, -3, 11, 6, 1); c.fill(); c.fillStyle = tip; c.beginPath(); c.moveTo(3, -3); c.quadraticCurveTo(9, -2.6, 10, 0); c.quadraticCurveTo(9, 2.6, 3, 3); c.fill(); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(-8, -3, 2, 6); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(-6, -2.4, 12, 1); c.restore(); };

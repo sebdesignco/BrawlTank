@@ -89,14 +89,15 @@ function startRound() {
     const gy = S.h[p.x];
     for (let x = p.x - 10; x <= p.x + 10; x++) if (x >= 0 && x <= S.W) S.h[x] = gy + (S.h[x] - gy) * clamp((Math.abs(x - p.x) - 7) / 3, 0, 1);
     Object.assign(p, {
-      y: gy, vy: 0, hp: 100, alive: true, shield: 0, angle: p.x < S.W / 2 ? 55 : 125, power: 60, weapon: 'he75',
+      y: gy, vy: 0, hp: 100, alive: true, mag: 0, magMax: 0, shield: 0, angle: p.x < S.W / 2 ? 55 : 125, power: 60, weapon: 'he75',
       falling: false, dying: 0, wreck: false, burn: 0, tilt: 0, recoil: 0, roundDmg: 0, roundKills: 0, lastHitBy: null, chuting: false, smokeT: 0,
     });
   });
   if (!S.demo) S.players.forEach(p => {                    // Gefechtsautomatik: Schutz steht, bevor der erste Schuss fällt
     if (!(p.inv.auto > 0)) return;
     const a = equip(p, 'shield3') || equip(p, 'shield2') || equip(p, 'shield'), b = equip(p, 'drone');
-    if (a || b) p.inv.auto--;
+    const field = equip(p, 'mag2') || equip(p, 'mag');
+    if (a || b || field) p.inv.auto--;
   });
   // Deko
   S.props.length = 0;
@@ -384,16 +385,26 @@ function stepProjectile(p, dt) {
   if (wl === 1 && (p.x < 0 && p.vx < 0 || p.x > S.W && p.vx > 0)) { p.vx *= -.82; p.x = clamp(p.x, 0, S.W); SFX.thud(); for (let i = 0; i < 6; i++) addP('spark', p.x, p.y, rnd(-60, 60), rnd(-60, 60), .3, 1); }
   else if (wl === 3 && (p.x < 0 || p.x > S.W)) { p.x = clamp(p.x, 1, S.W - 1); if (w.kind === 'bunker' || w.kind === 'roller' || w.kind === 'mole') { explode(p.x, p.y, w.r || 10, w.dmg, p.owner); return true; } return impact(p, null, false); }
   else if (wl === 2 && (p.x < 0 || p.x > S.W)) { p.x += p.x < 0 ? S.W : -S.W; p.tail.length = 0; if (p.tr) p.tr.pts.push(null); }
+  if (w.kind !== 'trace') deflectByMagnet(p);
   if (p.tail && (p.trT += dt) > .016) { p.trT = 0; p.tail.push(p.x, p.y); if (p.tail.length > 44) p.tail.splice(0, 2); 
-    if (S.cfg.trace) {                                      // Flugbahnen bleiben die ganze Runde stehen
-      if (!p.tr) { S.traces.push(p.tr = { c: p.owner.color, pts: [] }); if (S.traces.length > 70) S.traces.shift(); }
+    if (S.cfg.trace || w.kind === 'trace') {
+      if (!p.tr) {
+        p.tr = { c: p.owner.color, pts: [], style: w.kind === 'trace' ? w.id : null };
+        S.traces.push(p.tr);
+        if (S.traces.length > 70) {
+          const old = S.traces.findIndex(tr => tr.style !== 'smokeTrace');
+          if (old >= 0) S.traces.splice(old, 1);
+        }
+      }
+      if (w.id === 'tracer') p.tr.until = S.time + 5;
       if (p.tr.pts.length < 1200) p.tr.pts.push(p.x, p.y);
     }
   }
   if ((p.trail += dt) > (w.rocket ? .012 : .03) && !p.bomblet) {
     p.trail = 0;
     if (w.rocket) { addP('fire', p.x, p.y, -p.vx * .1 + rnd(-8, 8), -p.vy * .1 + rnd(-8, 8), .18, w.big ? 3 : 1.8); addP('smoke', p.x, p.y, rnd(-5, 5), rnd(-5, 5), rnd(.5, 1), w.big ? 3 : 1.6); }
-    else addP('smoke', p.x, p.y, 0, 0, .35, w.big ? 2 : 1);
+    else if (w.id === 'smokeTrace') addP('smoke', p.x, p.y, 0, -3, 1.8, 2.7);
+    else if (w.id !== 'tracer') addP('smoke', p.x, p.y, 0, 0, .35, w.big ? 2 : 1);
   }
   if (w.kind === 'cluster' && !p.bomblet && p.vy > 0 && p.t > .3) {
     for (let i = 0; i < w.subs; i++) S.projectiles.push({ x: p.x, y: p.y, vx: p.vx * rnd(.5, 1.5), vy: rnd(-40, 30), w, owner: p.owner, t: 0, trail: 0, bomblet: true, tail: [], trT: 0 });
@@ -405,6 +416,24 @@ function stepProjectile(p, dt) {
   const ground = p.x >= 0 && p.x <= S.W && p.y >= groundAt(p.x);
   if (!tank && !ground) return false;
   return impact(p, tank, ground);
+}
+
+// Ein Flugobjekt kann denselben Magnetschild nur einmal auslösen.
+function deflectByMagnet(p) {
+  for (const t of S.players) {
+    if (!t.alive || !t.mag || t === p.owner || p.bouncedBy?.has(t)) continue;
+    const dx = p.x - t.x, dy = p.y - (t.y - 5);
+    if (dx * dx + dy * dy > 24 * 24 || dx * p.vx + dy * p.vy >= 0) continue;
+    if (!p.bouncedBy) p.bouncedBy = new Set();
+    p.bouncedBy.add(t);
+    p.homing = false; p.spent = true;
+    p.vx = (Math.sign(dx) || 1) * Math.max(130, Math.abs(p.vx));
+    p.vy = -140;
+    t.mag--;
+    SFX.clang();
+    floatText(t.x, t.y - 35, 'ABGELENKT · ' + t.mag, '#94faff');
+    break;
+  }
 }
 
 function hitTank(p, ignore) {
@@ -419,6 +448,9 @@ function hitTank(p, ignore) {
 function impact(p, tank, ground) {
   const w = p.w, o = p.owner;
   switch (w.kind) {
+    case 'trace':
+      if (p.tr) p.tr.pts.push(p.x, p.y);
+      break;
     case 'he': case 'cluster': explode(p.x, p.y, w.r, w.dmg, o); break;
     case 'bounce': {
       explode(p.x, p.y, w.r, w.dmg, o);
@@ -623,6 +655,11 @@ function useItem(p, id) {
 function equip(p, id) {
   if (!(p.inv[id] > 0)) return false;
   if (id === 'repair') { if (p.hp >= 100) return false; p.hp = Math.min(100, p.hp + 10); SFX.repair(); floatText(p.x, p.y - 26, '+10', '#7be26a'); }
+  else if (WEAPONS[id].charges) {
+    if (p.mag > 0) return false;
+    p.mag = p.magMax = WEAPONS[id].charges;
+    SFX.armor(); floatText(p.x, p.y - 32, 'MAGNETSCHILD · ' + p.mag, '#94faff');
+  }
   else if (WEAPONS[id].cap) { const w = WEAPONS[id]; p.shield = p.shMax = w.cap; p.shFrac = w.frac; SFX.armor(); floatText(p.x, p.y - 26, w.name.toUpperCase(), '#ffd45c'); }
   else if (id === 'drone') { if (p.drone) return false; p.drone = { x: p.x, y: p.y - 12 }; floatText(p.x, p.y - 34, 'ABFANGDROHNE', '#9fe0ff'); }
   else return false;
@@ -636,7 +673,7 @@ function updateDrones(dt) {
     if (!t.alive) { droneDown(t); continue; }
     let tg = null, bd = 88;
     for (const pr of S.projectiles) {
-      if (pr.owner === t || pr.dead || pr.dig !== undefined || pr.roll || pr.mole !== undefined || pr.t < .15) continue;
+      if (pr.w.kind === 'trace' || pr.owner === t || pr.dead || pr.dig !== undefined || pr.roll || pr.mole !== undefined || pr.t < .15) continue;
       const q = Math.hypot(pr.x - d.x, pr.y - d.y); if (q < bd) { bd = q; tg = pr; }
     }
     const hx = tg ? tg.x : t.x + (t.angle > 90 ? 19 : -19), hy = tg ? tg.y : t.y - 27 + Math.sin(S.time * 3 + t.id) * 1.5;
@@ -687,6 +724,7 @@ function aiPlan(p) {
   // Ausrüstung
   while (p.hp < 60 && p.inv.repair > 0 && useItem(p, 'repair'));
   if (p.shield <= 0) useItem(p, 'shield3') || useItem(p, 'shield2') || useItem(p, 'shield');
+  if (!p.mag) useItem(p, 'mag2') || useItem(p, 'mag');
   if (!p.drone) useItem(p, 'drone');
   // Munition
   const own = WEAPON_LIST.filter(w => !['item', 'passive', 'toggle', 'dirt'].includes(w.kind) && !w.noAI && ammo(p, w.id) > 0 && (w.id !== 'tsar' || dist > 190) && (w.r < dist - 25 || w.id === 'he75'));

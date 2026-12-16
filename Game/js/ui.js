@@ -498,8 +498,9 @@ const UI = {
         card.classList.toggle('sel', player.weapon === w.id);
         card.classList.toggle('off', passive || (toggle && player.chuteOff));
         card.querySelector('small').textContent = n === Infinity ? '∞' : '× ' + Math.floor(n);
-        action.disabled = passive;
-        action.textContent = toggle ? (player.chuteOff ? 'AN' : 'AUS') : passive ? 'PASSIV' : w.kind === 'item' ? 'EINSETZEN' : 'LADEN';
+        const activeField = w.charges && player.mag > 0;
+        action.disabled = passive || !!activeField;
+        action.textContent = activeField ? 'AKTIV · ' + player.mag : toggle ? (player.chuteOff ? 'AN' : 'AUS') : passive ? 'PASSIV' : w.kind === 'item' ? 'EINSETZEN' : 'LADEN';
         action.setAttribute('aria-label', w.name + ' · ' + action.textContent);
         return;
       }

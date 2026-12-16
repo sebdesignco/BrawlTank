@@ -29,6 +29,7 @@ function loadAssets(onProgress) {
   const files = { plane: 'plane.png', keyart: 'keyart.jpg', fx_boom: 'fx_boom.webp', fx_nuke: 'fx_nuke.webp' };
   for (const t of TANKS) { files['tank_' + t.id] = `tank_${t.id}.png`; files['gun_' + t.id] = `tank_${t.id}_gun.png`; }
   for (const n of Object.keys(SPRITE_META.props)) files['prop_' + n] = `prop_${n}.png`;
+  files.depot_fields = 'depot_fields.png';
   files.depot_effects = 'depot_effects.png';
   DEPOT_SHEETS.forEach((_, i) => { files['depot_' + i] = 'depot_' + i + '.png'; });
   for (const n of ITEM_ART) files['item_' + n] = `item_${n}.png`;
@@ -349,6 +350,7 @@ function render() {
   c.lineJoin = 'round'; terrPath(c, a, b); c.strokeStyle = rgba(th.grassHi, .9); c.lineWidth = .8; c.stroke();
 
   for (const p of S.players) if (p.alive) drawTank(c, p);
+  for (const p of S.players) if (p.alive && p.mag) drawMagnet(c, p);
   for (const p of S.players) if (p.alive && p.drone) drawDrone(c, p);
   drawLiquid(c);
   X.drawWorld(c);
@@ -433,12 +435,40 @@ function drawParticles(c) {
 }
 
 const FONT = '"DIN Condensed","Avenir Next Condensed","Barlow Condensed","Arial Narrow",sans-serif';
+function drawMagnet(c, p) {
+  const color = p.magMax > 1 ? '#da86ff' : '#67edff';
+  c.save();
+  c.translate(p.x, p.y - 5);
+  const glow = c.createRadialGradient(0, 0, 12, 0, 0, 24);
+  glow.addColorStop(0, rgba(color, 0));
+  glow.addColorStop(1, rgba(color, .28 + .07 * Math.sin(S.time * 4)));
+  c.fillStyle = glow; c.strokeStyle = color; c.lineWidth = 1;
+  c.beginPath(); c.arc(0, 0, 24, 0, 2 * Math.PI); c.fill(); c.stroke();
+  c.fillStyle = '#fff';
+  for (let i = 0; i < p.mag; i++) {
+    c.beginPath(); c.arc((i - (p.mag - 1) / 2) * 4, -19, 1.4, 0, 7); c.fill();
+  }
+  c.restore();
+}
 function drawTraces(c) {
   const k = Math.min(2.6, 1 / CAM.z); c.save(); c.lineWidth = .55 * k; c.lineJoin = 'round'; c.globalAlpha = .8;
   for (const tr of S.traces) {
+    if (tr.until && S.time >= tr.until) continue;
+    c.save();
+    if (tr.until) c.globalAlpha *= Math.min(1, tr.until - S.time);
     const t = tr.pts; c.strokeStyle = tr.c; c.beginPath(); let pen = false;
     for (let i = 0; i < t.length; i++) { if (t[i] === null) { pen = false; continue; } pen ? c.lineTo(t[i], t[i + 1]) : c.moveTo(t[i], t[i + 1]); pen = true; i++; }
-    c.stroke();
+    if (tr.style) {
+      const smoke = tr.style === 'smokeTrace';
+      c.lineCap = 'round';
+      c.lineWidth = (smoke ? 3.2 : 2) * k;
+      c.strokeStyle = smoke ? '#28374588' : '#ff8200bb';
+      c.stroke();
+      c.lineWidth = (smoke ? 1.9 : 1) * k;
+      c.strokeStyle = smoke ? '#eef5ffcc' : '#fff59c';
+      if (smoke) c.setLineDash([.6 * k, 1.6 * k]);
+    }
+    c.stroke(); c.restore();
   }
   c.restore();
 }
@@ -511,10 +541,12 @@ function drawMinimap(c) {
 
 /* ---------- Symbole für Munition ---------- */
 function drawDepotEffect(c, w) {
-  const img = ok('depot_effects');
+  const field = ['tracer', 'smokeTrace', 'mag', 'mag2'].indexOf(w.id);
+  const img = ok(field >= 0 ? 'depot_fields' : 'depot_effects');
   if (!img) return false;
   const size = img.naturalWidth / 2;
   const tile = (i, x, y, d) => c.drawImage(img, (i % 2) * size, (i >> 1) * size, size, size, x, y, d, d);
+  if (field >= 0) { tile(field, 0, 0, 24); return true; }
   const index = ['laser', 'guided', 'clear'].indexOf(w.id);
   if (index >= 0) { tile(index, 0, 0, 24); return true; }
   if (w.kind !== 'hail' && w.kind !== 'cluster') return false;

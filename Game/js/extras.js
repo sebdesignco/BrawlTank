@@ -109,6 +109,7 @@ const X = {
     if (S.demo) return;
     this.write({
       v: 1, stage: 'turn', cfg: S.cfg, round: S.round, theme: S.theme.id, themeSeed: S.themeSeed, W: S.W, walls: S.walls, wind: S.wind, order: S.order, cur: p.id, dry: S.dry,
+      smokeTraces: S.traces.filter(tr => tr.style === 'smokeTrace'),
       h: Array.from(S.h, v => Math.round(v * 10) / 10), players: this.packPlayers(), wx: this.wx, turns: this.turns,
       props: S.props.map(q => ({ x: q.x, type: q.type, hu: q.hu, sink: q.sink, s: q.s, flip: q.flip, rot: q.rot, char: q.char })), scorch: S.scorch,
       crates: this.crates.filter(c => c.landed).map(c => ({ x: c.x, y: c.y, landed: true })),
@@ -132,7 +133,7 @@ const X = {
     }
     S.theme = THEMES.find(t => t.id === sv.theme) || THEMES[0]; S.W = sv.W; S.h = Float32Array.from(sv.h); S.dirty = null;
     S.liq = new Float32Array(S.W + 1); S.liqSrc = []; S.liqOn = false; S.liqA = 1e9; S.liqB = -1e9; S.liqT = 0;
-    S.walls = sv.walls; S.wind = S.cfg.wind ? sv.wind : 0; S.order = sv.order; S.dry = sv.dry || 0; S.traces = [];
+    S.walls = sv.walls; S.wind = S.cfg.wind ? sv.wind : 0; S.order = sv.order; S.dry = sv.dry || 0; S.traces = sv.smokeTraces || [];
     S.players.forEach(p => { p.drone = p.drone ? { x: p.drone.x, y: p.drone.y } : null; });
     S.props = (sv.props || []).map(q => Object.assign({ y: 0, burn: 0, col: 0, fall: 0 }, q)); (sv.scorch || []).forEach(s => S.scorch.push(s));
     this.onRoundStart(); if (S.cfg.weather && sv.wx) this.wx = sv.wx; this.turns = sv.turns || 0;

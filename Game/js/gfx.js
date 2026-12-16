@@ -42,7 +42,8 @@ function tinted(key, color, wreck) {
   const x = c.getContext('2d'); x.drawImage(im, 0, 0);
   if (wreck) { x.globalCompositeOperation = 'multiply'; x.fillStyle = '#3a3531'; x.fillRect(0, 0, c.width, c.height); }
   else {
-    x.globalCompositeOperation = 'color'; x.globalAlpha = .5; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+    if (color === '#535963') { x.globalCompositeOperation = 'multiply'; x.globalAlpha = .38; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); }
+    x.globalCompositeOperation = 'color'; x.globalAlpha = .72; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
   }
   x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0);
   return tintCache[ck] = c;
@@ -57,6 +58,7 @@ function drawGun(c, m, color, recoil, wreck, flipY) {
   c.drawImage(tinted('gun_' + m.id, color, wreck), -s.gpx * u - recoil * 2.4, -s.gpy * u, s.gw * u, s.gh * u);
 }
 
+const flagImages = new Map();
 function drawTank(c, p) {
   const m = p.model, dead = !p.alive, f = p.angle > 90 ? -1 : 1, pl = pivotLocal(m), { s, u } = tankMeta(m);
   c.save(); c.translate(p.x + (p.dying ? rnd(-.6, .6) : 0), p.y); c.rotate(p.tilt);
@@ -71,8 +73,19 @@ function drawTank(c, p) {
   if (!dead) {                                           // Wimpel in Spielerfarbe
     const ax = -m.L * .36, ay = -s.h * u + SINK + 1;
     c.strokeStyle = '#161614'; c.lineWidth = .22; c.beginPath(); c.moveTo(ax, ay + 4); c.lineTo(ax - .6, ay - 7); c.stroke();
-    c.fillStyle = p.color; poly(c, [[ax - .6, ay - 7], [ax - 5, ay - 6], [ax - .5, ay - 4.6]]); c.fill();
-    c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = .15; c.stroke();
+    if (FLAGS[p.country]) {
+      if (!flagImages.has(p.country)) {
+        const im = new Image(); im.src = FLAGS[p.country].src; flagImages.set(p.country, im);
+      }
+      const flag = flagImages.get(p.country);
+      if (flag.naturalWidth) {
+        c.save(); c.translate(ax - .6, ay - 7); c.scale(f, 1);
+        const left = f < 0 ? 0 : -7.5;
+        c.drawImage(flag, left, 0, 7.5, 4.5); c.strokeRect(left, 0, 7.5, 4.5); c.restore();
+      }
+    } else {
+      c.fillStyle = p.color; poly(c, [[ax - .6, ay - 7], [ax - 5, ay - 6], [ax - .5, ay - 4.6]]); c.fill(); c.stroke();
+    }
   }
   c.restore();
   if (dead) return;

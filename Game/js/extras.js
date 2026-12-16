@@ -64,28 +64,35 @@ const X = {
   },
 
   /* ---------- Statistik & Bestenliste (bleibt auf dem Gerät) ---------- */
-  stats() { try { return JSON.parse(localStorage.getItem('brawltank.stats')) || {}; } catch (e) { return {}; } },
+  stats() {
+    if (this.tempStats) return this.tempStats;
+    try { return Object.assign(Object.create(null), JSON.parse(localStorage.getItem('brawltank.stats'))); }
+    catch (e) { return this.tempStats = Object.create(null); }
+  },
   record(final) {
     const st = this.stats(), top = S.players.slice().sort((a, b) => b.score - a.score)[0];
     for (const p of S.players) {
-      if (p.ai) continue;
-      const k = p.name.trim(); if (!k) continue;
+      const name = p.name.trim(); if (!name) continue;
+      // Bestehende menschliche Einträge behalten ihre Schlüssel. KI je Stufe getrennt führen.
+      const k = p.ai ? 'brawltank.ai.' + p.ai + '.' + name : name;
       const s = st[k] = Object.assign({ matches: 0, wins: 0, rounds: 0, roundWins: 0, kills: 0, dmg: 0, shots: 0, hits: 0, far: 0, big: 0, sold: 0 }, st[k]);
+      s.name = name; s.ai = p.ai; s.country = p.country;
       s.rounds++; if (p === S.roundWinner) s.roundWins++;
       s.kills += p.roundKills || 0; s.dmg += p.roundDmg || 0; s.shots += p.rShots || 0; s.hits += p.rHits || 0;
       s.far = Math.max(s.far, Math.round(p.rFar || 0)); s.big = Math.max(s.big, Math.round(p.rBig || 0));
       if (final) { s.matches++; s.sold += Math.round(p.score); if (p === top) s.wins++; }
     }
-    try { localStorage.setItem('brawltank.stats', JSON.stringify(st)); } catch (e) { }
+    try { localStorage.setItem('brawltank.stats', JSON.stringify(st)); this.tempStats = null; } catch (e) { this.tempStats = st; }
   },
   boardHtml() {
     const st = this.stats(), rows = Object.keys(st).map(k => Object.assign({ name: k }, st[k])).sort((a, b) => b.wins - a.wins || b.roundWins - a.roundWins || b.kills - a.kills);
-    if (!rows.length) return '<p class="empty">Noch keine Gefechte gewertet. Die Bestenliste füllt sich mit jeder gespielten Runde.</p>';
+    const note = '<p class="storage">' + (this.tempStats ? 'Speichern ist nicht möglich. Die Ergebnisse bleiben nur bis zum Neuladen erhalten.' : 'Lokale Bestenliste · Menschen und KI in diesem Browser · Wertung nach jeder abgeschlossenen Runde') + '</p>';
+    if (!rows.length) return note + '<p class="empty">Noch keine gewertete Runde. Das Menü-Demospiel zählt nicht.</p>';
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    return '<table id="bTable"><tr><th>#</th><th>KOMMANDANT</th><th>SIEGE</th><th>GEFECHTE</th><th>RUNDEN</th><th>ABSCHÜSSE</th><th>SCHADEN</th><th>TREFFER</th><th>WEITESTER</th><th>SCHWERSTER</th></tr>' +
-      rows.map((r, i) => `<tr class="${i ? '' : 'win'}"><td>${i + 1}</td><td>${esc(r.name.toUpperCase())}</td><td>${r.wins}</td><td>${r.matches}</td><td>${r.roundWins} / ${r.rounds}</td><td>${r.kills}</td><td>${Math.round(r.dmg).toLocaleString('de-DE')}</td><td>${r.shots ? Math.round(100 * r.hits / r.shots) + ' %' : '–'}</td><td>${r.far} m</td><td>−${r.big}</td></tr>`).join('') + '</table>';
+    return note + '<table id="bTable"><tr><th>#</th><th>KOMMANDANT</th><th>SIEGE</th><th>GEFECHTE</th><th>RUNDEN</th><th>ABSCHÜSSE</th><th>SCHADEN</th><th>TREFFER</th><th>WEITESTER</th><th>SCHWERSTER</th></tr>' +
+      rows.map((r, i) => `<tr class="${i ? '' : 'win'}"><td>${i + 1}</td><td>${flagImg(r.country)}${esc(r.name.toUpperCase())}${r.ai ? '<span class="rankLevel">KI ' + '★'.repeat(Math.min(3, r.ai)) + '</span>' : ''}</td><td>${r.wins}</td><td>${r.matches}</td><td>${r.roundWins} / ${r.rounds}</td><td>${r.kills}</td><td>${Math.round(r.dmg).toLocaleString('de-DE')}</td><td>${r.shots ? Math.round(100 * r.hits / r.shots) + ' %' : '–'}</td><td>${r.far} m</td><td>−${r.big}</td></tr>`).join('') + '</table>';
   },
-  resetStats() { try { localStorage.removeItem('brawltank.stats'); } catch (e) { } },
+  resetStats() { this.tempStats = null; try { localStorage.removeItem('brawltank.stats'); } catch (e) { } },
 
   /* ---------- Speicherstand ---------- */
   packPlayers() {

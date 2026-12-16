@@ -14,7 +14,7 @@
 <script>
 /* Versionsstand dieser Seite. Beim Start wird version.txt ohne Zwischenspeicher geholt: steht dort etwas Neueres,
    lädt die Seite unter neuer Adresse frisch; Stil und Skripte hängen den Stand an, damit kein alter Stand aus dem Cache kommt. */
-window.BUILD = '2.9 · 16.12.2026';
+window.BUILD = '2.10 · 16.12.2026';
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () { });
 document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURIComponent(BUILD) + '">');
 </script>
@@ -126,7 +126,7 @@ document.body.classList.toggle('tablet', tabletLayout());
 <div id="help" class="screen dim hidden">
   <div class="sheet"><header><h2>FELDHANDBUCH</h2><button class="btn" id="hClose">SCHLIESSEN</button></header>
     <div class="helpBody">
-      <p><b>Aufstellung.</b> Tippe unter dem Namen auf das Personensymbol, um zur KI zu wechseln. Jeder weitere Tipp schaltet zur nächsten Stufe. Ein Rangstern steht für Rekrut, zwei für Veteran und drei für Elite. Danach spielt wieder ein Mensch.</p>
+      <p><b>Aufstellung.</b> Tippe unter dem Namen auf das Personensymbol, um zur KI zu wechseln. Jeder weitere Tipp schaltet zur nächsten Stufe. Ein Rangstern steht für Rekrut, zwei für Veteran und drei für Elite. Danach spielt wieder ein Mensch. Die Flagge neben dem Namen öffnet die Länderauswahl. Bei „Zufall“ erhält die KI für jedes neue Gefecht ein Land außer Deutschland.</p>
       <p><b>Ziel.</b> Reihum feuert jeder Kommandant einen Schuss. Wer als Letzter fährt, gewinnt die Runde. Geld gibt es nur für Treffer und Abschüsse: 100 Sold je Schadenspunkt, dazu ein Kopfgeld von 10.000 bis 30.000 je nach Stärke der KI und 40.000 für einen menschlichen Gegner. Wer sich selbst zerstört, zahlt 10.000. Der höchste Verdienst nach allen Runden gewinnt das Gefecht.</p>
       <p><b>Zielen.</b> Rohrwinkel und Treibladung über die Tasten neben „Winkel“ und „Ladung“ (gedrückt halten). Der runde Feuerknopf feuert. Die Punkte zeigen nur den Anfang der Flugbahn – Wind und Schwerkraft erledigen den Rest.</p>
       <p class="tabOnly"><b>Überblick.</b> Auf dem iPad liegt das gesamte Schlachtfeld fest im Bild – kein Zoomen, kein Scrollen. Fliegt ein Geschoss über den Bildrand, zeigt ein Pfeil oben seine Position und Höhe. Die Leiste unter der Kopfzeile zeigt alle Kommandanten mit Panzerung.</p>

@@ -144,8 +144,20 @@ body { background: #101725 url(../assets/title.jpg) center / cover no-repeat; }
 .ty .pilot { width: 1.45em; height: 1.45em; fill: white; }
 .ty .rank { width: 1.05em; height: 1.05em; fill: #ffda36; stroke: #643900; stroke-width: 1; }
 .ty .pilot + .rank { margin-left: .22em; }
+.identity { grid-column: span 2; display: flex; gap: 5px; min-width: 0; }
+.flagPicker { position: relative; flex: none; display: grid; align-items: center; width: 40px; }
+.flagPicker select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.flag { width: 100%; height: auto; border: 1px solid #080f1e; border-radius: 3px; box-shadow: 0 1px 2px #0006; }
+.flagPicker:focus-within .flag { outline: 2px solid var(--amber); }
+body.tablet .flagPicker { width: 56px; }
+@media (max-height: 390px), (max-width: 680px) { .flagPicker { width: 32px; } }
+#bTable .flag, #rTable .flag, .rp .flag { width: 1.55em; vertical-align: middle; margin-right: .25em; }
+#result.final #rArt .flag { position: absolute; width: 15%; left: 3%; bottom: 10%; }
+#top #whoPor { object-fit: contain; background: #101b2d; height: auto; aspect-ratio: 5/3; }
+#bBody .storage { margin: 6px; color: var(--dim); font: 13px/1.3 sans-serif; }
+#bTable .rankLevel { color: #ffda36; margin-left: .5em; font-size: .85em; }
 .prow input {
-  grid-column: span 2; width: 100%; min-width: 0; background: #101b2d;
+  width: 100%; min-width: 0; background: #101b2d;
   border: 1px solid var(--edge); border-radius: 5px; padding: 2px 9px;
   color: white; font: 700 17px "Barlow Condensed", var(--font); letter-spacing: .025em;
   -webkit-user-select: text; user-select: text;

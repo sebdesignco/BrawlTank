@@ -10,16 +10,48 @@ const VIEW_TOP = 90;       // iPad-Gesamtansicht: oberste sichtbare Welt-Höhe
 let TABLET = false;       // iPad-Modus: ganzes Schlachtfeld fest im Bild, kein Zoom        // Mündungsgeschwindigkeit pro Ladungs-Punkt
 
 const VERSION = window.BUILD || '?';   // steht in index.html und version.txt
-const PALETTE = ['#c8372d', '#2f6fc4', '#d9a521', '#3f9a3f', '#8a4fc0', '#e07a1f', '#20a8a0', '#d05a9a', '#e8e4d4', '#6b6f76', '#7a5a34', '#9ab82e'];
 const COLORS = [
-  { id: 'rot', name: 'Rot', hex: '#c8372d' },
+  { id: 'oliv', name: 'Oliv', hex: '#747c3e' },
+  { id: 'grau', name: 'Dunkelgrau', hex: '#535963' },
   { id: 'blau', name: 'Blau', hex: '#2f6fc4' },
-  { id: 'gruen', name: 'Grün', hex: '#4c9a3a' },
-  { id: 'gold', name: 'Gelb', hex: '#d9a521' },
-  { id: 'orange', name: 'Orange', hex: '#d8742a' },
+  { id: 'sand', name: 'Sahara-Beige', hex: '#d8b576' },
+  { id: 'rot', name: 'Rot', hex: '#c8372d' },
   { id: 'violett', name: 'Violett', hex: '#8a55c2' },
 ];
+const PALETTE = [...COLORS.map(c => c.hex), '#d9a521', '#3f9a3f', '#e07a1f', '#20a8a0', '#d05a9a', '#e8e4d4', '#6b6f76', '#7a5a34', '#9ab82e'];
 
+// Kleine Vektorflaggen für Aufstellung, Spielfeld und Wertung.
+const FLAGS = (() => {
+  const flags = Object.create(null);
+  const rect = (fill, x, y, width, height) => `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#${fill}"/>`;
+  const field = color => rect(color, 0, 0, 60, 36);
+  const stripes = (colors, vertical = false) => colors.split(' ').map((color, i, a) =>
+    vertical ? rect(color, 60*i/a.length, 0, 60/a.length, 36) : rect(color, 0, 36*i/a.length, 60, 36/a.length)).join('');
+  const star = (x, y, r, color = '#ffdf26') => `<path fill="${color}" transform="translate(${x} ${y}) scale(${r/10})" d="M0-10 2.4-3 9.5-3 3.8 1.3 6 8 0 4-6 8-3.8 1.3-9.5-3-2.4-3Z"/>`;
+  const add = (code, name, art) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="72" viewBox="0 0 60 36">${art}</svg>`;
+    flags[code] = { name, src: 'data:image/svg+xml,' + encodeURIComponent(svg) };
+  };
+  add('de', 'Deutschland', stripes('101010 dd001c ffd01a'));
+  let us = stripes(Array.from({length: 13}, (_, i) => i % 2 ? 'fff' : 'bd1835').join(' ')) + rect('24356b', 0, 0, 26, 19.4);
+  for (let y=0; y<9; y++) for (let x=0; x<6-y%2; x++) us += star(2.2+x*4.3+y%2*2.15, 1.7+y*2, 1, '#fff');
+  add('us', 'USA', us);
+  add('fr', 'Frankreich', stripes('173892 fff ed2939', true));
+  add('cn', 'China', field('e51b23') + star(10,9,6) + star(20,3,2) + star(24,7,2) + star(24,13,2) + star(20,17,2));
+  add('it', 'Italien', stripes('009246 fff ce2b37', true));
+  add('su', 'UdSSR', field('cc0000') + star(13,5,3.5) + '<path fill="#ffd423" d="M8 13l5-5 4 2-3 3 8 8-2 2-8-8-2 2ZM15 8C32 20 15 28 8 20l-4 4-1-2 5-6C16 26 25 17 15 8Z"/>');
+  add('ru', 'Russland', stripes('fff 1348ad d52b1e'));
+  add('ua', 'Ukraine', stripes('005bbb ffd500'));
+  add('eng', 'England', field('fff') + rect('ce1126', 26,0,8,36) + rect('ce1126', 0,14,60,8));
+  add('pl', 'Polen', stripes('fff dc143c'));
+  add('at', 'Österreich', stripes('ed2939 fff ed2939'));
+  add('jp', 'Japan', field('fff') + '<circle cx="30" cy="18" r="11" fill="#bc002d"/>');
+  add('se', 'Schweden', field('006aa7') + rect('fecc02', 19,0,7,36) + rect('fecc02', 0,14.5,60,7));
+  add('nl', 'Niederlande', stripes('ae1c28 fff 21468b'));
+  return flags;
+})();
+const aiFlags = Object.keys(FLAGS).filter(code => code !== 'de');
+const flagImg = code => FLAGS[code] ? `<img class="flag" alt="${FLAGS[code].name}" src="${FLAGS[code].src}">` : '';
 /* Panzer-Profile (rein kosmetisch, gleiche Werte für faires Spiel).
    L=Wannenlänge, hh=Wannenhöhe, gl=Bugschräge, t=Turm, b=Rohr, wn/wr=Laufrollen */
 const TANKS = [

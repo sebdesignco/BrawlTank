@@ -508,3 +508,18 @@ body.tablet .offer .purchase { min-width: 83px; }
   #shop header { gap: 6px; padding: 5px 7px; }
   #shop header .btn { font-size: 14px; padding-inline: 7px; }
 }
+
+/* Auch bei gemischten Karten bleibt die Bonusstufe erkennbar. */
+#shop .bonusBadge {
+  display: inline-block; vertical-align: .12em; margin: 0 .45em .2em 0; padding: .18em .42em;
+  font: 800 12px/1 "Barlow Condensed", sans-serif; letter-spacing: .06em;
+  color: #fff; background: linear-gradient(170deg, #ac59ed 45%, #7732c5 46%);
+  border: 1px solid #e8c2ff; border-radius: 4px; box-shadow: 0 2px var(--edge);
+  text-shadow: 0 1px #401155; transform: skew(-5deg);
+}
+#shop .tiers .bonusTier { position: relative; }
+#shop .bonusTier::after {
+  content: '★'; position: absolute; right: -3px; top: -6px; width: 14px; height: 14px;
+  font: 11px/14px sans-serif; color: white; text-shadow: none; background: #833acf;
+  border-radius: 50%; box-shadow: 0 0 0 1px #edcdff;
+}

@@ -511,7 +511,15 @@ const UI = {
     };
     const choose = w => {
       selected = w;
-      card.querySelector('.nm').textContent = w.name.toUpperCase();
+      const name = card.querySelector('.nm');
+      name.textContent = w.name.toUpperCase();
+      if (shopping && w.bonus) {
+        const badge = document.createElement('span');
+        badge.className = 'bonusBadge';
+        badge.textContent = 'BONUS';
+        badge.title = 'BrawlTank-Extra ohne eigene Entsprechung in Scorched Earth';
+        name.prepend(badge);
+      }
       card.querySelector('.ds').textContent = w.desc;
       Array.from(tiers.children).forEach((btn, i) => btn.setAttribute('aria-pressed', String(items[i] === w)));
       drawIcon(card.querySelector('canvas'), w.id);
@@ -520,7 +528,9 @@ const UI = {
     if (items[0].tier) for (const w of items) {
       const b = document.createElement('button');
       b.className = 'btn'; b.innerHTML = '<i aria-hidden="true"></i>'.repeat(w.tier);
-      b.setAttribute('aria-label', 'Stufe ' + w.tier + ' · ' + w.name);
+      const bonus = shopping && w.bonus;
+      b.classList.toggle('bonusTier', !!bonus);
+      b.setAttribute('aria-label', 'Stufe ' + w.tier + ' · ' + w.name + (bonus ? ' · Bonus' : ''));
       b.onclick = () => { SFX.click(); choose(w); };
       tiers.append(b);
     }

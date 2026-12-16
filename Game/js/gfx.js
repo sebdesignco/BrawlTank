@@ -29,6 +29,7 @@ function loadAssets(onProgress) {
   const files = { plane: 'plane.png', keyart: 'keyart.jpg', fx_boom: 'fx_boom.webp', fx_nuke: 'fx_nuke.webp' };
   for (const t of TANKS) { files['tank_' + t.id] = `tank_${t.id}.png`; files['gun_' + t.id] = `tank_${t.id}_gun.png`; }
   for (const n of Object.keys(SPRITE_META.props)) files['prop_' + n] = `prop_${n}.png`;
+  files.depot_effects = 'depot_effects.png';
   DEPOT_SHEETS.forEach((_, i) => { files['depot_' + i] = 'depot_' + i + '.png'; });
   for (const n of ITEM_ART) files['item_' + n] = `item_${n}.png`;
   for (const t of TANKS) files['wreck_' + t.id] = `wreck_${t.id}.png`;
@@ -509,11 +510,49 @@ function drawMinimap(c) {
 }
 
 /* ---------- Symbole für Munition ---------- */
+function drawDepotEffect(c, w) {
+  const img = ok('depot_effects');
+  if (!img) return false;
+  const size = img.naturalWidth / 2;
+  const tile = (i, x, y, d) => c.drawImage(img, (i % 2) * size, (i >> 1) * size, size, size, x, y, d, d);
+  const index = ['laser', 'guided', 'clear'].indexOf(w.id);
+  if (index >= 0) { tile(index, 0, 0, 24); return true; }
+  if (w.kind !== 'hail' && w.kind !== 'cluster') return false;
+
+  // Die Zahl der Einzelmotive folgt den Spieldaten.
+  c.save();
+  if (w.tier > 1) {
+    c.shadowColor = '#ff9327';
+    c.shadowBlur = c.canvas.width / 28;
+  }
+  if (w.kind === 'hail') {
+    c.translate(12, 12);
+    tile(2, -5, -5, 10);
+    const d = Math.min(7, 54 / w.subs);
+    for (let i = 0; i < w.subs; i++) {
+      tile(3, -d / 2, -11.9, d);
+      c.rotate(2 * Math.PI / w.subs);
+    }
+  } else {
+    const carrier = ok('proj_cluster');
+    if (carrier) c.drawImage(carrier, 2, 0, 20, 6.7);
+    const cols = Math.ceil(w.subs / 2), d = Math.min(8, 24 / cols);
+    for (const [row, count] of [w.subs - cols, cols].entries()) {
+      for (let i = 0; i < count; i++) {
+        tile(3, 12 + (i - count / 2) * d, 7 + row * 8 + (8 - d) / 2, d);
+      }
+    }
+  }
+  c.restore();
+  return true;
+}
+
 function drawIcon(cnv, id) {
   const c = cnv.getContext('2d'), s = cnv.width / 24, wd = WEAPONS[id] || {}, art = ok('item_' + id) || ok('item_' + (wd.icon || id)); id = wd.icon || id; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, 24, 24);
   const tile = DEPOT_ART.get(wd.id), img = tile && ok('depot_' + tile.sheet);
   c.imageSmoothingQuality = 'high';
-  if (img) {
+  if (drawDepotEffect(c, wd)) { /* eigenes Motiv */ }
+  else if (img) {
     const tw = img.naturalWidth / 4, th = img.naturalHeight / 2;
     c.drawImage(img, tile.col * tw, tile.row * th, tw, th, 0, 0, 24, 24);
   } else if (art) c.drawImage(art, 1, 1, 22, 22);
@@ -549,5 +588,5 @@ function drawIcon(cnv, id) {
     case 'fuel': c.fillStyle = '#59624a'; rrect(c, 5, 5, 14, 17, 1.5); c.fill(); c.fillRect(7, 2, 5, 4); c.strokeStyle = '#2f3527'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(8, 9); c.lineTo(16, 18); c.moveTo(16, 9); c.lineTo(8, 18); c.stroke(); c.fillStyle = '#c9a54a'; c.fillRect(13, 2.6, 4, 2); break;
   }
   }
-  if (wd.tier) { c.setTransform(s, 0, 0, s, 0, 0); for (let i = 0; i < wd.tier; i++) { c.fillStyle = '#14160f'; c.fillRect(.5 + i * 4.2, 20.2, 3.8, 3.8); c.fillStyle = '#f2c14e'; c.fillRect(1.1 + i * 4.2, 20.8, 2.6, 2.6); } }
+  if (wd.tier && cnv.id === "wIcon") { c.setTransform(s, 0, 0, s, 0, 0); for (let i = 0; i < wd.tier; i++) { c.fillStyle = '#14160f'; c.fillRect(.5 + i * 4.2, 20.2, 3.8, 3.8); c.fillStyle = '#f2c14e'; c.fillRect(1.1 + i * 4.2, 20.8, 2.6, 2.6); } }
 }

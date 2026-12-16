@@ -176,7 +176,10 @@ const UI = {
     this.shownAt = performance.now(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     for (const s of ['menu', 'setup', 'armory', 'shop', 'result', 'pause', 'help', 'board']) $(s).classList.toggle('hidden', s !== id);
   },
-  syncSound() { $('mSound').textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS'); },
+  syncSound() {
+    $('mSound').classList.toggle('silent', !SFX.on);
+    ($('mSound').querySelector('span') || $('mSound')).textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS');
+  },
 
   toMenu() {
     this.endSkip(); this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music(null);
@@ -399,7 +402,7 @@ const UI = {
   },
   renderShop() {
     const p = this.shopPlayer, g = $('shGrid'), top = g.scrollTop; g.innerHTML = '';
-    $('shTitle').innerHTML = `DEPOT · <span style="color:${p.color}">${esc(p.name.toUpperCase())}</span>`; $('shMoney').textContent = fmt(p.money) + ' SOLD';
+    $('shTitle').innerHTML = `DEPOT · <span style="--player:${p.color}">${esc(p.name.toUpperCase())}</span>`; $('shMoney').textContent = fmt(p.money) + ' SOLD';
     $('shDone').textContent = this.shopQueue.length ? 'NÄCHSTER' : 'ABMARSCH';
     WEAPON_LIST.filter(w => w.price > 0).forEach(w => {
       const own = Math.floor(p.inv[w.id] || 0);

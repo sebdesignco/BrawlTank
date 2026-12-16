@@ -14,6 +14,6 @@ self.addEventListener('fetch', e => {
   if (asset) {
     e.respondWith(caches.open(CACHE).then(c => c.match(key)).then(hit => { const net = fetch(req).then(put).catch(() => hit); return hit || net; }));
   } else {
-    e.respondWith(fetch(req, { cache: 'no-store' }).then(put).catch(() => caches.open(CACHE).then(c => c.match(key, { ignoreSearch: true }).then(hit => hit || (req.mode === 'navigate' ? c.match('index.html') : undefined))).then(hit => hit || Response.error())));
+    e.respondWith(fetch(req, { cache: 'no-store' }).then(put).catch(() => caches.open(CACHE).then(c => c.match(key).then(exact => exact || c.match(key, { ignoreSearch: true })).then(hit => hit || (req.mode === 'navigate' ? c.match('index.html') : undefined))).then(hit => hit || Response.error())));
   }
 });

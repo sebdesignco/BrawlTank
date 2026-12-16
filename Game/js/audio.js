@@ -2,20 +2,38 @@
 /* ===== Synthetischer Sound (WebAudio, keine Assets) ===== */
 const SFX = {
   ctx: null, on: true, master: null, noiseBuf: null,
+  // Nach Fokusverlust erst mit der nächsten Eingabe wieder Ton zulassen.
+  inactive: false,
+  silence() {
+    this.inactive = true;
+    if (this.el) { this.el.pause(); this.unmuted = false; }
+    if (!this.ctx) return;
+    this.output.gain.value = 0;
+    this.ctx.suspend().catch(() => { });
+  },
   init() {
+    if (document.hidden || !this.on || UI.paused) return;
+    const wake = this.inactive;
+    this.inactive = false;
     this.unmute();
+    if (this.ctx && wake) {
+      this.output.gain.value = 1;
+      this.ctx.resume().catch(() => { });
+      return;
+    }
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { }); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain(); this.master.gain.value = .7;
     const comp = this.ctx.createDynamicsCompressor();
-    this.master.connect(comp); comp.connect(this.ctx.destination);
+    this.output = this.ctx.createGain(); this.output.connect(this.ctx.destination);
+    this.master.connect(comp); comp.connect(this.output);
     const n = this.ctx.sampleRate * 2, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     this.noiseBuf = b;
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { });
-    this.mus = this.ctx.createGain(); this.mus.gain.value = 0; this.mus.connect(this.ctx.destination);
+    this.mus = this.ctx.createGain(); this.mus.gain.value = 0; this.mus.connect(this.output);
     this.load();
   },
   /* Aufgenommene Klänge (assets/snd). Solange eine Datei fehlt oder noch lädt, springt die Synthese unten ein. */
@@ -51,7 +69,7 @@ const SFX = {
   /* Musik: 'menu', 'battle' oder null. Startet, sobald Ton erlaubt und die Datei geladen ist. */
   music(name) {
     this.want = name; if (!this.ctx) return;
-    const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(this.on ? 1 : 0, t, .2);
+    const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(this.on && name ? 1 : 0, t, name ? .2 : .01);
     if (this.cur && this.cur.name === name) return;
     if (this.cur) { this.fade(this.cur, 1.2); this.cur = null; }
     const b = name && this.buf['mus_' + name]; if (!b) return;
@@ -110,7 +128,7 @@ const SFX = {
       const pr = this.el.play(); if (pr) pr.then(() => { this.unmuted = true; }).catch(() => { });
     } catch (e) { }
   },
-  ok() { return this.on && !this.mute && this.ctx && (this.ui || !(typeof S !== 'undefined' && S.demo)); },   // Demo-Gefecht hinter dem Menü bleibt stumm
+  ok() { return this.on && !this.inactive && !this.mute && this.ctx && (this.ui || !(typeof S !== 'undefined' && S.demo)); },   // Demo-Gefecht hinter dem Menü bleibt stumm
   noise(dur, f0, f1, vol, type = 'lowpass', delay = 0) {
     if (!this.ok()) return;
     const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();

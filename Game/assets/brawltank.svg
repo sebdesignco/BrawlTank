@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 208" role="img" aria-labelledby="name">
+  <title id="name">BrawlTank</title>
+  <defs>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#fffef0"/><stop offset=".48" stop-color="#eae6d5"/>
+      <stop offset=".49" stop-color="#bfbcab"/><stop offset="1" stop-color="#fff9dc"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#ffe681"/><stop offset=".48" stop-color="#ffbf27"/>
+      <stop offset=".49" stop-color="#ed8a08"/><stop offset="1" stop-color="#ffcf32"/>
+    </linearGradient>
+    <!-- Handgezeichnete Versalien mit abgeschrägten Ecken -->
+    <path id="a" fill-rule="evenodd" d="M0 148 24 0H76L100 148H63L60 119H40L36 148ZM43 90H57L50 29Z"/>
+    <g id="brawl" fill-rule="evenodd">
+      <path d="M0 0H79L96 17V60L83 72 96 84V131L79 148H0ZM36 29V59H57L60 56V32L57 29ZM36 87V119H57L60 116V90L57 87Z"/>
+      <path transform="translate(104)" d="M0 0H79L96 17V74L80 90 101 148H62L45 96H36V148H0ZM36 30V66H56L60 62V34L56 30Z"/>
+      <use xlink:href="#a" x="211"/>
+      <path transform="translate(309)" d="M0 0H36L42 89 54 0H85L97 89 104 0H139L119 148H80L69 76 58 148H19Z"/>
+      <path transform="translate(455)" d="M0 0H37V115H86V148H0Z"/>
+    </g>
+    <g id="tank">
+      <path d="M544 0H642V34H612V148H574V34H544Z"/>
+      <use xlink:href="#a" x="634"/>
+      <path transform="translate(742)" d="M0 148V0H34L66 74V0H100V148H66L34 74V148Z"/>
+      <path transform="translate(851)" d="M0 148V0H37V55L65 0H106L67 70 107 148H65L41 95 37 102V148Z"/>
+    </g>
+    <g id="word"><use xlink:href="#brawl"/><use xlink:href="#tank"/></g>
+  </defs>
+  <g transform="translate(46 20) skewX(-10)" stroke-linejoin="round">
+    <g stroke="#101211" stroke-width="23" fill="#101211">
+      <use xlink:href="#word" y="13"/><use xlink:href="#word"/>
+    </g>
+    <use xlink:href="#brawl" y="9" fill="#676961"/>
+    <use xlink:href="#tank" y="9" fill="#994306"/>
+    <use xlink:href="#word" y="4" fill="#161715" stroke="#161715" stroke-width="3"/>
+    <use xlink:href="#brawl" fill="url(#steel)" stroke="#fffdea" stroke-width="2"/>
+    <use xlink:href="#tank" fill="url(#gold)" stroke="#ffe483" stroke-width="2"/>
+    <path fill="#101211" d="m93 20 7 6-37 18zm219 105 3 8-24 4zM640 15l4 8-26 4zm300 91 5 7-24 1z"/>
+  </g>
+</svg>

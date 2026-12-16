@@ -333,7 +333,7 @@ function render() {
   drawOverlays(c);
 
   c.setTransform(1, 0, 0, 1, 0, 0);
-  if (th.snow) { c.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 70; i++) { const t = S.time * (18 + i % 7 * 5), x = ((i * 137.5 + t * (.6 + S.wind * .15)) % V.cw + V.cw) % V.cw, y = (i * 91.7 + t * 2.2) % V.ch; c.fillRect(x, y, V.dpr * (1 + i % 2), V.dpr * (1 + i % 2)); } }
+  if (th.snow && S.cfg.weather) { c.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 70; i++) { const t = S.time * (18 + i % 7 * 5), x = ((i * 137.5 + t * (.6 + S.wind * .15)) % V.cw + V.cw) % V.cw, y = (i * 91.7 + t * 2.2) % V.ch; c.fillRect(x, y, V.dpr * (1 + i % 2), V.dpr * (1 + i % 2)); } }
   X.drawScreen(c);
   if (S.flash > 0) { c.fillStyle = `rgba(255,250,235,${Math.min(1, S.flash)})`; c.fillRect(0, 0, V.cw, V.ch); }
   const vg = c.createRadialGradient(V.cw / 2, V.ch / 2, V.ch * .45, V.cw / 2, V.ch / 2, V.cw * .62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.4)');

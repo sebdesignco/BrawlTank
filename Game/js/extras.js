@@ -14,8 +14,8 @@ const X = {
     S.players.forEach(p => Object.assign(p, { rShots: 0, rHits: 0, rFar: 0, rBig: 0, rMulti: 0, shotKills: 0, shotHit: false }));
     const cold = S.theme.id === 'winter' || S.theme.id === 'alps', dry = S.theme.id === 'desert', r = Math.random();
     let type = 'clear';
-    if (!S.demo) type = r < (dry ? .8 : .45) ? 'clear' : r < .68 ? (cold ? 'snow' : 'rain') : r < .82 ? 'fog' : r < .92 ? (cold ? 'snow' : 'storm') : 'clear';
-    this.wx = { type, dusk: !S.demo && !S.theme.night && Math.random() < .25 };
+    if (!S.demo && S.cfg.weather) type = r < (dry ? .8 : .45) ? 'clear' : r < .68 ? (cold ? 'snow' : 'rain') : r < .82 ? 'fog' : r < .92 ? (cold ? 'snow' : 'storm') : 'clear';
+    this.wx = { type, dusk: !S.demo && !!S.cfg.weather && !S.theme.night && Math.random() < .25 };
     this.boltT = rnd(5, 11);
     for (const pr of S.props) { pr.rot = 0; pr.burn = 0; pr.char = false; pr.col = 0; pr.fall = 0; }
   },
@@ -111,6 +111,9 @@ const X = {
   resume() {
     let sv; try { sv = JSON.parse(localStorage.getItem('brawltank.save')); } catch (e) { }
     if (!sv || sv.v !== 1) { this.clearSave(); return false; }
+    // Laufende Gefechte aus Version 2.5 behalten ihre bisherigen Regeln.
+    if (sv.cfg.weather === undefined) sv.cfg.weather = 1;
+    if (sv.cfg.events === undefined) sv.cfg.events = 1;
     S.cfg = sv.cfg; S.demo = false; S.round = sv.round; S.rounds = sv.cfg.rounds; S.themeSeed = sv.themeSeed;
     for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch', 'beams']) S[k].length = 0;
     S.players = this.unpackPlayers(sv.players); S.cur = null; UI.paused = false; UI.lastCur = null; UI.last = {};
@@ -120,10 +123,10 @@ const X = {
     }
     S.theme = THEMES.find(t => t.id === sv.theme) || THEMES[0]; S.W = sv.W; S.h = Float32Array.from(sv.h); S.dirty = null;
     S.liq = new Float32Array(S.W + 1); S.liqSrc = []; S.liqOn = false; S.liqA = 1e9; S.liqB = -1e9; S.liqT = 0;
-    S.walls = sv.walls; S.wind = sv.wind; S.order = sv.order; S.dry = sv.dry || 0; S.traces = [];
+    S.walls = sv.walls; S.wind = S.cfg.wind ? sv.wind : 0; S.order = sv.order; S.dry = sv.dry || 0; S.traces = [];
     S.players.forEach(p => { p.drone = p.drone ? { x: p.drone.x, y: p.drone.y } : null; });
     S.props = (sv.props || []).map(q => Object.assign({ y: 0, burn: 0, col: 0, fall: 0 }, q)); (sv.scorch || []).forEach(s => S.scorch.push(s));
-    this.onRoundStart(); this.wx = sv.wx || this.wx; this.turns = sv.turns || 0;
+    this.onRoundStart(); if (S.cfg.weather && sv.wx) this.wx = sv.wx; this.turns = sv.turns || 0;
     S.props.forEach((q, i) => { const o = sv.props[i]; q.rot = o.rot || 0; q.char = !!o.char; });
     (sv.crates || []).forEach(c => this.crates.push(Object.assign({ vy: 0 }, c)));
     S.turnPos = (S.order.indexOf(sv.cur) - 1 + S.order.length) % S.order.length; S.resumed = true;
@@ -138,7 +141,7 @@ const X = {
   onTurn(p) {
     if (S.demo) return;
     this.turns++;
-    const ev = S.resumed || this.turns < 3 || S.cfg.events === 0 || Math.random() > .17 ? null : this.event();
+    const ev = S.resumed || this.turns < 3 || !S.cfg.events || Math.random() > .17 ? null : this.event();
     S.resumed = false;
     if (ev) UI.notice(ev[0], ev[1]);
     this.saveTurn(p);
@@ -151,9 +154,11 @@ const X = {
       return ['VERSORGUNGSABWURF', 'Eine Kiste schwebt ' + this.where(x) + ' herab. Wer zuerst hinfährt, bekommt den Inhalt.'];
     }
     if (r < .64) {                                          // Windböe
-      const wm = Math.max(5, [0, 5, 10][S.cfg.wind]); let w = Math.round(rnd(.5, 1) * wm) * (Math.random() < .5 ? -1 : 1); if (w === S.wind) w = -w;
+      if (!S.cfg.wind || S.cfg.windFix) return null;
+      const wm = [0, 5, 10][S.cfg.wind]; let w = Math.round(rnd(.5, 1) * wm) * (Math.random() < .5 ? -1 : 1); if (w === S.wind) w = -w;
       S.wind = w; SFX.play('gust', .9); return ['WINDBÖE', 'Der Wind springt um: jetzt Stärke ' + Math.abs(w) + ' nach ' + (w < 0 ? 'links' : 'rechts') + '. Neu zielen!'];
     }
+    if (!S.cfg.weather) return null;
     if (r < .8) {                                           // Blitz schlägt abseits der Panzer ein
       for (let i = 0; i < 30; i++) { const x = Math.round(rnd(30, S.W - 30)); if (free(x)) { this.warn = { x, t: 2.2 }; SFX.play('thunder', .35, 1.5); return ['BLITZWARNUNG', 'Gleich schlägt ' + this.where(x) + ' ein Blitz ein – die Stelle ist markiert.']; } }
       return null;

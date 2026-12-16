@@ -9,7 +9,7 @@ const UI = {
   cfg: null,
 
   defaults() {
-    return { rounds: 5, wind: 1, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 0, money: 50000, theme: 'random', count: 4, v: 2,
+    return { rounds: 5, wind: 0, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 0, weather: 0, events: 0, money: 50000, theme: 'random', count: 4, v: 2,
       players: COLORS.map((c, i) => ({ name: NAMES[i] || AI_NAMES[i - 4], ai: i < 4 ? 0 : 2, color: c.hex, model: TANKS[i % TANKS.length].id, por: (i + 7) % 8 })) };
   },
 
@@ -20,7 +20,8 @@ const UI = {
     this.cleanCfg();
     this.resize(); window.addEventListener('resize', () => this.resize());
     for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(ev, () => SFX.init(), { passive: true, capture: true });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && SFX.ctx && SFX.ctx.state !== 'running') SFX.ctx.resume().catch(() => { }); });
+    for (const ev of ['blur', 'pagehide']) window.addEventListener(ev, () => SFX.silence());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) SFX.silence(); });
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     if (window.visualViewport) visualViewport.addEventListener('resize', () => this.resize());
     window.addEventListener('hashchange', () => { this.resize(); if (S.demo) this.toMenu(); });
@@ -42,20 +43,20 @@ const UI = {
     tap('bClose', () => this.show('menu'));
     tap('bReset', () => this.ask('BESTENLISTE LÖSCHEN', 'Alle Statistiken auf diesem Gerät werden gelöscht.', 'LÖSCHEN', () => { X.resetStats(); $('bBody').innerHTML = X.boardHtml(); }));
     tap('hClose', () => this.show('menu'));
-    tap('sBack', () => this.show('menu'));
+    tap('sBack', () => { SFX.music(null); this.show('menu'); });
     tap('sGo', () => { if (X.hasSave()) this.ask('NEUES GEFECHT', 'Das gespeicherte Gefecht wird dabei überschrieben.', 'NEU BEGINNEN', () => this.startMatch()); else this.startMatch(); });
     tap('aClose', () => $('armory').classList.add('hidden'));
     tap('btnWeapon', () => this.openArmory());
     tap('btnPause', () => this.pause(true));
     tap('pResume', () => this.pause(false));
-    tap('pQuit', () => this.ask('GEFECHT VERLASSEN', 'Der Stand vom Beginn dieses Zuges bleibt gespeichert – im Hauptmenü geht es mit „Fortsetzen“ weiter.', 'VERLASSEN', () => { this.pause(false); this.toMenu(); }));
+    tap('pQuit', () => this.ask('GEFECHT VERLASSEN', 'Der Stand vom Beginn dieses Zuges bleibt gespeichert – im Hauptmenü geht es mit „Fortsetzen“ weiter.', 'VERLASSEN', () => this.toMenu()));
     tap('shDone', () => this.nextShop());
     tap('rMenu', () => {
       if (S.round >= S.rounds) { this.toMenu(); return; }
       this.ask('GEFECHT VERLASSEN', 'Der Stand wird gesichert – im Hauptmenü geht es mit „Fortsetzen“ im Depot weiter.', 'VERLASSEN', () => { if (!S.cfg.unlimited) S.players.filter(p => p.ai).forEach(aiShop); X.saveShop(); this.toMenu(); });
     });
     tap('rNext', () => this.afterResult());
-    const snd = () => { SFX.on = !SFX.on; try { localStorage.setItem('brawltank.sound', SFX.on ? '1' : '0'); } catch (e) { } this.syncSound(); SFX.music(SFX.want); };
+    const snd = () => { SFX.on = !SFX.on; try { localStorage.setItem('brawltank.sound', SFX.on ? '1' : '0'); } catch (e) { } this.syncSound(); if (SFX.on) SFX.init(); else SFX.silence(); SFX.music(SFX.want); };
     tap('mSound', snd); tap('pSound', snd); this.syncSound();
     // Feuerknopf: kurz tippen = Schuss mit eingestellter Ladung; gedrückt halten = Ladung pendelt, Loslassen feuert
     const fb = $('btnFire'), canFire = () => { const p = S.cur; return p && !p.ai && S.phase === 'aim' && !this.paused ? p : null; };
@@ -132,7 +133,10 @@ const UI = {
   /* Gespeicherte Einstellungen können beschädigt oder von einem älteren Stand sein – alles auf gültige Werte zurückführen */
   cleanCfg() {
     const c = this.cfg, d = this.defaults(), pick = (v, list, def) => list.includes(v) ? v : def;
-    c.count = pick(c.count, [2, 3, 4, 5, 6], 4); c.rounds = pick(c.rounds, [3, 5, 10], 5); c.wind = pick(c.wind, [0, 1, 2], 1); c.money = pick(c.money, [25000, 50000, 100000], 50000);
+    c.count = pick(c.count, [2, 3, 4, 5, 6], 4); c.rounds = pick(c.rounds, [3, 5, 10], 5); c.wind = pick(c.wind, [0, 1, 2], 0); c.money = pick(c.money, [25000, 50000, 100000], 50000);
+    // Ältere Aufstellungen speicherten auch die voreingestellte Brise je Zug.
+    if (c.weather === undefined && c.wind === 1 && !c.windFix) c.wind = 0;
+    c.weather = pick(c.weather, [0, 1], 0); c.events = pick(c.events, [0, 1], 0);
     c.walls = pick(c.walls | 0, [0, 1, 2, 3, 4], 0); c.theme = pick(c.theme, ['random', ...THEMES.map(t => t.id)], 'random');
     c.players.forEach((p, i) => {
       if (!p || typeof p !== 'object') p = c.players[i] = d.players[i];
@@ -175,7 +179,7 @@ const UI = {
   syncSound() { $('mSound').textContent = $('pSound').textContent = 'TON: ' + (SFX.on ? 'AN' : 'AUS'); },
 
   toMenu() {
-    this.endSkip(); this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music('menu');
+    this.endSkip(); this.paused = false; $('hud').classList.add('hidden'); this.show('menu'); SFX.music(null);
     const sv = X.hasSave(); $('mResume').classList.toggle('hidden', !sv); $('mStart').textContent = sv ? 'NEUES GEFECHT' : 'GEFECHT STARTEN'; $('mStart').classList.toggle('primary', !sv);
     S.themeSeed = (Math.random() * 5) | 0;
     newMatch({ demo: true, rounds: 1e9, wind: 1, money: 0, theme: 'random',
@@ -183,7 +187,7 @@ const UI = {
   },
 
   /* ----- Aufstellung ----- */
-  showSetup() { this.renderSetup(); this.show('setup'); },
+  showSetup() { SFX.music('menu'); this.renderSetup(); this.show('setup'); },
   seg(id, vals, cur, label, set) {
     const el = $(id); el.innerHTML = '';
     vals.forEach(v => { const b = document.createElement('button'); b.className = 'btn' + (v === cur ? ' on' : ''); b.textContent = label(v); b.onclick = () => { SFX.click(); set(v); this.renderSetup(); }; el.appendChild(b); });
@@ -195,15 +199,18 @@ const UI = {
     this.seg('oWind', [0, 1, 2], c.wind, v => ['AUS', 'BRISE', 'STURM'][v], v => c.wind = v);
     this.seg('oSync', [0, 1], c.sync | 0, v => ['REIHUM', 'SALVE'][v], v => c.sync = v);
     this.seg('oWalls', [0, 1, 2, 3, 4], c.walls | 0, v => ['OFFEN', 'PRALL', 'UMLAUF', 'BETON', 'ZUFALL'][v], v => c.walls = v);
+    $('oWind').parentElement.classList.toggle('full', !c.wind);
+    $('oWindFix').parentElement.classList.toggle('hidden', !c.wind);
     this.seg('oWindFix', [0, 1], c.windFix | 0, v => ['ZUG', 'RUNDE'][v], v => c.windFix = v);
     this.seg('oTrace', [0, 1], c.trace | 0, v => ['AUS', 'AN'][v], v => c.trace = v);
-    this.seg('oEvents', [0, 1], c.events === 0 ? 0 : 1, v => ['AUS', 'AN'][v], v => c.events = v);
+    this.seg('oWeather', [0, 1], c.weather, v => ['AUS', 'AN'][v], v => c.weather = v);
+    this.seg('oEvents', [0, 1], c.events, v => ['AUS', 'AN'][v], v => c.events = v);
     this.seg('oStock', [0, 1], c.unlimited | 0, v => ['DEPOT', 'ALLES'][v], v => c.unlimited = v);
     if (!(c.money >= 10000)) c.money = 50000;
     this.seg('oMoney', [25000, 50000, 100000], c.money, v => v / 1000 + 'K', v => c.money = v);
     const th = THEMES.find(t => t.id === c.theme); $('oTheme').textContent = th ? th.name.toUpperCase() : 'WECHSELND';
     $('setup').classList.toggle('advOpen', !!this.advOpen); $('oMore').innerHTML = this.advOpen ? 'WENIGER REGELN <i class="tri u"></i>' : 'WEITERE REGELN <i class="tri d"></i>'; $('oMore').setAttribute('aria-expanded', String(!!this.advOpen));
-    $('oSum').textContent = ['Wind: ' + ['aus', 'Brise', 'Sturm'][c.wind], ['Reihum', 'Salve'][c.sync | 0], 'Arsenal: ' + ['Depot', 'alles'][c.unlimited | 0], 'Grenze: ' + ['offen', 'Prallwand', 'Umlauf', 'Beton', 'Zufall'][c.walls | 0], 'Ereignisse ' + (c.events === 0 ? 'aus' : 'an')].join(' · ');
+    $('oSum').textContent = ['Wind: ' + ['aus', 'Brise', 'Sturm'][c.wind], ['Reihum', 'Salve'][c.sync | 0], 'Arsenal: ' + ['Depot', 'alles'][c.unlimited | 0], 'Grenze: ' + ['offen', 'Prallwand', 'Umlauf', 'Beton', 'Zufall'][c.walls | 0], 'Wetter ' + (c.weather ? 'an' : 'aus'), 'Ereignisse ' + (c.events ? 'an' : 'aus')].join(' · ');
     const list = $('plist'); list.innerHTML = '';
     c.players.slice(0, c.count).forEach((p, i) => {
       const row = document.createElement('div'); row.className = 'prow';
@@ -241,7 +248,7 @@ const UI = {
     try { localStorage.setItem('brawltank.cfg', JSON.stringify(c)); } catch (e) { }
     S.themeSeed = (Math.random() * 5) | 0;
     CAM.userZ = 1.3; this.lastCur = null;
-    newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, windFix: c.windFix | 0, unlimited: c.unlimited | 0, trace: c.trace | 0, events: c.events === 0 ? 0 : 1, money: c.money, theme: c.theme,
+    newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, windFix: c.windFix | 0, unlimited: c.unlimited | 0, trace: c.trace | 0, weather: c.weather, events: c.events, money: c.money, theme: c.theme,
       players: this.roster(c) }, true);
     if (c.unlimited) { stockAll(); this.shopQueue = []; this.nextShop(); return; }
     S.players.filter(p => p.ai).forEach(aiShop);             // Einkauf schon vor der ersten Runde
@@ -283,6 +290,10 @@ const UI = {
   set(id, v, prop = 'textContent') { if (this.last[id + prop] !== v) { this.last[id + prop] = v; $(id)[prop] = v; } },
   sync() {
     if (S.demo || !S.players.length) return;
+    if (this.last.windMode !== S.cfg.wind) {
+      this.last.windMode = S.cfg.wind;
+      $('wind').classList.toggle('hidden', !S.cfg.wind);
+    }
     const p = S.cur || this.lastCur; if (!p) return; this.lastCur = p;
     this.set('whoName', p.name.toUpperCase()); this.set('whoTank', p.model.name.toUpperCase());
     if (this.last.chip !== p.color) { this.last.chip = p.color; $('whoChip').style.background = p.color; }
@@ -348,7 +359,7 @@ const UI = {
     });
     $('armory').classList.remove('hidden');
   },
-  pause(on) { if (S.demo) return; this.paused = on; $('pause').classList.toggle('hidden', !on); },
+  pause(on) { if (S.demo) return; this.paused = on; if (on) SFX.silence(); else SFX.init(); $('pause').classList.toggle('hidden', !on); },
 
   /* ----- Wertung & Depot ----- */
   table(final) {

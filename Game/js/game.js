@@ -106,7 +106,7 @@ function startRound() {
     const type = pick(S.theme.props); S.props.push({ x, y: groundAt(x), type, hu: PROP_SIZE[type][0], sink: PROP_SIZE[type][1], s: rnd(.8, 1.2), flip: Math.random() < .5 });
   }
   const wm = [0, 5, 10][S.cfg.wind];
-  S.wind = Math.round(rnd(-wm, wm));
+  S.wind = wm ? Math.round(rnd(-wm, wm)) : 0;
   { const n = S.players.length, k = S.demo ? 0 : (S.round - 1) % n; S.order = S.players.map((_, i) => (i + k) % n); }   // feste Folge, jede Runde beginnt der Nächste
   S.turnPos = -1; S.cur = null;
   S.phase = 'intro'; S.flash = 0; S.shake = 0; S.terrainDirty = true;
@@ -119,7 +119,7 @@ const DEAD_HP = 20;                                         // Panzerung = grö�
 const maxPower = p => Math.round(clamp(p.hp, 0, 100));
 function nextTurn(inVolley) {
   const wm = [0, 5, 10][S.cfg.wind];
-  if (inVolley !== true) { if (!S.cfg.windFix) S.wind = Math.round(clamp(S.wind + rnd(-wm * .35, wm * .35), -wm, wm)); S.players.forEach(q => q.lock = null); }
+  if (inVolley !== true) { if (wm && !S.cfg.windFix) S.wind = Math.round(clamp(S.wind + rnd(-wm * .35, wm * .35), -wm, wm)); S.players.forEach(q => q.lock = null); }
   let p, guard = 0;
   if (S.cfg.sync) p = S.order.map(i => S.players[i]).find(q => q.alive && !q.lock);
   else do { S.turnPos = (S.turnPos + 1) % S.order.length; p = S.players[S.order[S.turnPos]]; } while (!p.alive && ++guard < 20);

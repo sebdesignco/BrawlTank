@@ -15,11 +15,14 @@ const X = {
     const cold = S.theme.id === 'winter' || S.theme.id === 'alps', dry = S.theme.id === 'desert', r = Math.random();
     let type = 'clear';
     if (!S.demo && S.cfg.weather) type = r < (dry ? .8 : .45) ? 'clear' : r < .68 ? (cold ? 'snow' : 'rain') : r < .82 ? 'fog' : r < .92 ? (cold ? 'snow' : 'storm') : 'clear';
-    this.wx = { type, dusk: !S.demo && !!S.cfg.weather && !S.theme.night && Math.random() < .25 };
+    if (S.cfg.weather === 2 && !S.demo) {
+      type = cold ? 'snow' : r < .5 ? 'rain' : r < .8 ? 'fog' : 'storm';
+    }
+    this.wx = { type, dusk: !S.demo && S.cfg.weather === 1 && !S.theme.night && Math.random() < .25 };
     this.boltT = rnd(5, 11);
     for (const pr of S.props) { pr.rot = 0; pr.burn = 0; pr.char = false; pr.col = 0; pr.fall = 0; }
   },
-  raining() { return this.wx.type === 'rain' || this.wx.type === 'storm'; },
+  raining() { return S.cfg.weather === 1 && ['rain', 'storm'].includes(this.wx.type); },
   dark() { return this.wx.dusk ? .5 : S.theme.night ? .34 : this.wx.type === 'storm' ? .28 : 0; },
 
   /* ---------- Sold ---------- */
@@ -109,7 +112,7 @@ const X = {
     if (S.demo) return;
     this.write({
       v: 1, stage: 'turn', cfg: S.cfg, round: S.round, theme: S.theme.id, themeSeed: S.themeSeed, W: S.W, walls: S.walls, wind: S.wind, order: S.order, cur: p.id, dry: S.dry,
-      smokeTraces: S.traces.filter(tr => tr.style === 'smokeTrace'),
+      traces: S.traces.filter(tr => !tr.until), viewer: S.viewer,
       h: Array.from(S.h, v => Math.round(v * 10) / 10), players: this.packPlayers(), wx: this.wx, turns: this.turns,
       props: S.props.map(q => ({ x: q.x, type: q.type, hu: q.hu, sink: q.sink, s: q.s, flip: q.flip, rot: q.rot, char: q.char })), scorch: S.scorch,
       crates: this.crates.filter(c => c.landed).map(c => ({ x: c.x, y: c.y, landed: true })),
@@ -126,6 +129,8 @@ const X = {
     for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch', 'beams']) S[k].length = 0;
     S.players = this.unpackPlayers(sv.players); S.cur = null; UI.paused = false; UI.lastCur = null; UI.last = {};
     // Vor 2.13 gab es für die Standardmunition keinen gespeicherten Bestand.
+    const roles = drawPersonalities(S.players.map(p => ({ ai: p.ai, personality: p.personality || 'random' })));
+    S.players.forEach((p, i) => { p.personality = roles[i]; });
     for (const p of S.players) if (p.inv.he75 == null) p.inv.he75 = 99;
     if (sv.stage === 'shop') {
       S.phase = 'idle'; S.liqSrc = []; $('hud').classList.add('hidden');
@@ -133,7 +138,7 @@ const X = {
     }
     S.theme = THEMES.find(t => t.id === sv.theme) || THEMES[0]; S.W = sv.W; S.h = Float32Array.from(sv.h); S.dirty = null;
     S.liq = new Float32Array(S.W + 1); S.liqSrc = []; S.liqOn = false; S.liqA = 1e9; S.liqB = -1e9; S.liqT = 0;
-    S.walls = sv.walls; S.wind = S.cfg.wind ? sv.wind : 0; S.order = sv.order; S.dry = sv.dry || 0; S.traces = sv.smokeTraces || [];
+    S.walls = sv.walls; S.wind = S.cfg.wind ? sv.wind : 0; S.order = sv.order; S.dry = sv.dry || 0; S.traces = sv.traces || sv.smokeTraces || []; S.viewer = sv.viewer;
     S.players.forEach(p => { p.drone = p.drone ? { x: p.drone.x, y: p.drone.y } : null; });
     S.props = (sv.props || []).map(q => Object.assign({ y: 0, burn: 0, col: 0, fall: 0 }, q)); (sv.scorch || []).forEach(s => S.scorch.push(s));
     this.onRoundStart(); if (S.cfg.weather && sv.wx) this.wx = sv.wx; this.turns = sv.turns || 0;
@@ -168,7 +173,7 @@ const X = {
       const wm = [0, 5, 10][S.cfg.wind]; let w = Math.round(rnd(.5, 1) * wm) * (Math.random() < .5 ? -1 : 1); if (w === S.wind) w = -w;
       S.wind = w; SFX.play('gust', .9); return ['WINDBÖE', 'Der Wind springt um: jetzt Stärke ' + Math.abs(w) + ' nach ' + (w < 0 ? 'links' : 'rechts') + '. Neu zielen!'];
     }
-    if (!S.cfg.weather) return null;
+    if (S.cfg.weather !== 1) return null;
     if (r < .8) {                                           // Blitz schlägt abseits der Panzer ein
       for (let i = 0; i < 30; i++) { const x = Math.round(rnd(30, S.W - 30)); if (free(x)) { this.warn = { x, t: 2.2 }; SFX.play('thunder', .35, 1.5); return ['BLITZWARNUNG', 'Gleich schlägt ' + this.where(x) + ' ein Blitz ein – die Stelle ist markiert.']; } }
       return null;
@@ -181,6 +186,10 @@ const X = {
   /* Wetter der Runde ansagen, damit niemand rätselt, warum es dunkel wird oder Feuer ausgeht */
   announceWeather() {
     const w = this.wx, t = { rain: ['REGEN', 'Löscht Brände und sammelt sich in Kratern.'], snow: ['SCHNEEFALL', 'Löscht Brände schneller.'], fog: ['NEBEL', 'Schlechte Sicht – Ziele verschwinden im Dunst.'], storm: ['GEWITTER', 'Regen löscht Brände, dazu Wetterleuchten und Donner.'] }[w.type];
+    if (S.cfg.weather === 2) {
+      if (t) UI.notice('ATMOSPHÄRE · ' + t[0], 'Nur optisch · ohne Spieleffekt', 2400);
+      return;
+    }
     if (t) UI.notice('WETTER: ' + t[0] + (w.dusk ? ' · DÄMMERUNG' : ''), t[1] + (w.dusk ? ' Es wird dunkel.' : ''), 5000);
     else if (w.dusk) UI.notice('DÄMMERUNG', 'Es wird dunkel – nur Feuer und Explosionen leuchten.', 5000);
   },
@@ -236,7 +245,7 @@ const X = {
     if (this.bolt && (this.bolt.t -= dt) <= 0) this.bolt = null;
     if (this.warn && (this.warn.t -= dt) <= 0) { const x = this.warn.x; this.warn = null; this.strike(x); }
     // Gewitter: Wetterleuchten, gelegentlich ein Einschlag abseits der Panzer
-    if (this.wx.type === 'storm' && (this.boltT -= dt) <= 0) {
+    if (S.cfg.weather === 1 && this.wx.type === 'storm' && (this.boltT -= dt) <= 0) {
       this.boltT = rnd(7, 15); S.flash = Math.max(S.flash, .35); SFX.play('thunder', .6, .8 + Math.random() * .3, rnd(.2, .9));
     }
     // Vögel
@@ -381,6 +390,13 @@ const X = {
   /* Bildschirmebene: Regen, Schnee, Nebel, Dunkelheit mit Lichtkegeln */
   drawScreen(c) {
     const t = this.wx.type, d = V.dpr;
+    c.save();
+    if (S.cfg.weather === 2) {
+      c.globalAlpha *= t === 'fog' ? .28 : .65;
+      if (t === 'storm' && S.time % 9 < .14) {
+        c.fillStyle = '#d6e8ff40'; c.fillRect(0, 0, V.cw, V.ch);
+      }
+    }
     if (t === 'rain' || t === 'storm') {
       const heavy = t === 'storm', n = heavy ? 150 : 90, sl = S.wind * 2.2 * d, len = (heavy ? 22 : 16) * d;
       c.strokeStyle = heavy ? 'rgba(200,215,235,.42)' : 'rgba(200,215,235,.3)'; c.lineWidth = d; c.beginPath();
@@ -401,6 +417,7 @@ const X = {
         c.fillStyle = rg; c.fillRect(x - r, y - r * .5, r * 2, r);
       }
     }
+    c.restore();
     const dk = this.dark(); if (dk <= 0) return;
     const q = 6, cn = this.dkCanvas || (this.dkCanvas = document.createElement('canvas')), w = Math.ceil(V.cw / q), hh = Math.ceil(V.ch / q);
     if (cn.width !== w || cn.height !== hh) { cn.width = w; cn.height = hh; }

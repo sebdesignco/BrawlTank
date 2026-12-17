@@ -453,7 +453,7 @@ function drawMagnet(c, p) {
 function drawTraces(c) {
   const k = Math.min(2.6, 1 / CAM.z); c.save(); c.lineWidth = .55 * k; c.lineJoin = 'round'; c.globalAlpha = .8;
   for (const tr of S.traces) {
-    if (tr.until && S.time >= tr.until) continue;
+    if (!visibleTrace(tr) || (tr.until && S.time >= tr.until)) continue;
     c.save();
     if (tr.until) c.globalAlpha *= Math.min(1, tr.until - S.time);
     const t = tr.pts; c.strokeStyle = tr.c; c.beginPath(); let pen = false;
@@ -478,7 +478,8 @@ function drawOverlays(c) {
   if (!S.demo) for (const p of S.players) {
     if (!p.alive) continue;
     const y = p.y - 24 - 9 * k, cur = p === S.cur && S.phase === 'aim';
-    c.font = `bold ${6 * k}px ${FONT}`; c.lineJoin = 'round'; c.lineWidth = .55 * k; c.strokeStyle = 'rgba(0,0,0,.9)'; c.strokeText(p.name.toUpperCase(), p.x, y); c.fillStyle = cur ? '#fff' : 'rgba(255,255,255,.85)'; c.fillText(p.name.toUpperCase(), p.x, y);
+    const label = (AI_TYPES[p.personality] ? AI_TYPES[p.personality][0] + ' ' : '') + p.name.toUpperCase();
+    c.font = `bold ${6 * k}px ${FONT}`; c.lineJoin = 'round'; c.lineWidth = .55 * k; c.strokeStyle = 'rgba(0,0,0,.9)'; c.strokeText(label, p.x, y); c.fillStyle = cur ? '#fff' : 'rgba(255,255,255,.85)'; c.fillText(label, p.x, y);
     c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(p.x - 10.5 * k, y + 1.5 * k, 21 * k, 2.6 * k);
     c.fillStyle = p.hp > 50 ? '#6fd24f' : p.hp > 25 ? '#e8b730' : '#e24b35'; c.fillRect(p.x - 10 * k, y + 2 * k, 20 * k * p.hp / 100, 1.6 * k);
     if (p.shield > 0) { c.fillStyle = '#ffd45c'; c.fillRect(p.x - 10 * k, y + 3.4 * k, 20 * k * Math.min(1, p.shield / (p.shMax || 100)), .5 * k); }

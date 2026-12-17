@@ -14,7 +14,7 @@
 <script>
 /* Versionsstand dieser Seite. Beim Start wird version.txt ohne Zwischenspeicher geholt: steht dort etwas Neueres,
    lädt die Seite unter neuer Adresse frisch; Stil und Skripte hängen den Stand an, damit kein alter Stand aus dem Cache kommt. */
-window.BUILD = '2.15 · 17.12.2026';
+window.BUILD = '2.16 · 17.12.2026';
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () { });
 document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURIComponent(BUILD) + '">');
 </script>
@@ -82,8 +82,9 @@ document.body.classList.toggle('tablet', tabletLayout());
         <div class="opt adv"><small>ZUGFOLGE</small><div class="seg" id="oSync"></div></div>
         <div class="opt adv"><small>ARSENAL</small><div class="seg" id="oStock"></div></div>
         <div class="opt adv full"><small>FELDGRENZE</small><div class="seg" id="oWalls"></div></div>
-        <div class="opt adv"><small>FLUGBAHNEN ZEIGEN</small><div class="seg" id="oTrace"></div></div>
-        <div class="opt adv"><small>WETTER</small><div class="seg" id="oWeather"></div></div>
+        <div class="opt adv full"><small>FLUGBAHNEN</small><select class="btn wide choice" aria-label="Flugbahnen" id="oTrace"></select></div>
+        <div class="opt adv full"><small>GELÄNDEFORM</small><select class="btn wide choice" aria-label="Geländeform" id="oTerrain"></select></div>
+        <div class="opt adv full"><small>WETTER</small><div class="seg" id="oWeather"></div></div>
         <div class="opt adv full"><small>ZUFALLSEREIGNISSE</small><div class="seg" id="oEvents"></div></div>
       </div>
     </div>
@@ -120,7 +121,7 @@ document.body.classList.toggle('tablet', tabletLayout());
 
 <div id="pause" class="screen dim hidden">
   <div class="sheet narrow"><header><h2>GEFECHTSPAUSE</h2></header>
-    <div class="menuBtns"><button class="btn big primary" id="pResume">FORTSETZEN</button><button class="btn big" id="pSound">TON: AN</button><button class="btn big" id="pQuit">GEFECHT ABBRECHEN</button></div></div>
+    <div class="menuBtns"><button class="btn big primary" id="pResume">FORTSETZEN</button><button class="btn" id="pClear">SPUREN LÖSCHEN</button><div id="aiList"></div><button class="btn big" id="pSound">TON: AN</button><button class="btn big" id="pQuit">GEFECHT ABBRECHEN</button></div></div>
 </div>
 
 <!-- Rückfrage und Fehlerhinweis -->
@@ -135,16 +136,18 @@ document.body.classList.toggle('tablet', tabletLayout());
     <div class="helpBody">
       <p><b>Aufstellung.</b> Tippe unter dem Namen auf das Personensymbol, um zur KI zu wechseln. Jeder weitere Tipp schaltet zur nächsten Stufe. Ein Rangstern steht für Rekrut, zwei für Veteran und drei für Elite. Danach spielt wieder ein Mensch. Die Flagge neben dem Namen öffnet die Länderauswahl. Bei „Zufall“ erhält die KI für jedes neue Gefecht ein Land außer Deutschland.</p>
       <p><b>Ziel.</b> Reihum feuert jeder Kommandant einen Schuss. Wer als Letzter fährt, gewinnt die Runde. Geld gibt es nur für Treffer und Abschüsse: 100 Sold je Schadenspunkt, dazu ein Kopfgeld von 10.000 bis 30.000 je nach Stärke der KI und 40.000 für einen menschlichen Gegner. Wer sich selbst zerstört, zahlt 10.000. Der höchste Verdienst nach allen Runden gewinnt das Gefecht.</p>
+      <p><b>KI-Typen.</b> Die Sterne bestimmen die Stärke. Unter dem Namen wählst du den Spielstil. „Zufall“ lost bei jedem neuen Spiel andere Rollen aus. Die Symbole stehen über den Panzern, die Erklärungen findest du in der Pause.</p>
+      <p><b>Geländeform.</b> Unter „Weitere Regeln“ bestimmst du die Form der Landschaft unabhängig vom Schauplatz.</p>
       <p><b>Zielen.</b> Rohrwinkel und Treibladung über die Tasten neben „Winkel“ und „Ladung“ (gedrückt halten). Der runde Feuerknopf feuert. Die Punkte zeigen nur den Anfang der Flugbahn – Wind und Schwerkraft erledigen den Rest.</p>
       <p class="tabOnly"><b>Überblick.</b> Auf dem iPad liegt das gesamte Schlachtfeld fest im Bild – kein Zoomen, kein Scrollen. Fliegt ein Geschoss über den Bildrand, zeigt ein Pfeil oben seine Position und Höhe. Die Leiste unter der Kopfzeile zeigt alle Kommandanten mit Panzerung.</p>
       <p class="phoneOnly"><b>Überblick.</b> Das Schlachtfeld ist mehrere Bildschirme breit. Mit zwei Fingern zoomen, über die Ansichtstaste oben rechts zwischen Nah- und Gesamtansicht wechseln, auf der Übersichtskarte oben tippen oder ziehen, um die Kamera zu verschieben. Im Flug folgt die Kamera dem Geschoss.</p>
       <p><b>Wind.</b> Wind ist anfangs aus. Wählst du unter „Weitere Regeln“ Brise oder Sturm, erscheint oben die Windanzeige. Du kannst den Wind je Zug oder je Runde wechseln lassen.</p>
       <p><b>Zugfolge.</b> Reihum: jeder Schuss wird sofort ausgetragen. Salve: erst legen alle Kommandanten Winkel und Ladung fest, dann feuern alle gleichzeitig.</p>
       <p><b>Schaden.</b> Entscheidend ist, wie nah der Einschlag liegt: Ein Volltreffer zerstört den Panzer sofort, daneben fällt der Schaden gleichmäßig bis zum Rand des Feuerballs auf null. Größere Waffen haben also vor allem den größeren Wirkradius. Die Panzerung ist zugleich die größte Treibladung, die ein Panzer noch verschießen kann – fällt sie unter 20, ist er zerstört. Trifft mehrere Durchgänge lang niemand mehr, setzt Verschleiß ein und kostet jeden Panzer pro Durchgang 8 Panzerung, bis die Runde entschieden ist.</p>
-      <p><b>Flugbahnen.</b> „Flugbahnen zeigen“ lässt reguläre Flugbahnen in Spielerfarbe stehen. Leuchtspur und Rauchspur funktionieren auch bei ausgeschalteter Anzeige. Beide kosten einen Zug und verursachen keinen Schaden. Die goldene Linie verblasst nach fünf Sekunden, die Rauchlinie bleibt bis Rundenende.</p>
+      <p><b>Flugbahnen.</b> Wähle alle, eigene oder nur die letzten Flugbahnen. In der Pause kannst du alle Spuren löschen. Leuchtspur und Rauchspur funktionieren auch bei ausgeschalteter Anzeige. Beide kosten einen Zug und verursachen keinen Schaden. Die goldene Linie verblasst nach fünf Sekunden, die Rauchlinie bleibt bis Rundenende.</p>
       <p><b>Magnetschild.</b> Das blaue Feld lenkt ein gegnerisches Flugobjekt ab, das violette bis zu vier. Die weißen Punkte zeigen die verbleibenden Ladungen. Das Feld ergänzt die Panzerung und lässt sich erst nach Verbrauch erneut aktivieren.</p>
       <p><b>Napalm.</b> Brennt als zähe Flüssigkeit: füllt Krater und Senken, läuft über und fließt hangabwärts. Wer tiefer steht, lebt gefährlich.</p>
-      <p><b>Wetter und Ereignisse.</b> Beides ist unter „Weitere Regeln“ separat einschaltbar und anfangs aus. Regen löscht Feuer und sammelt sich in Kratern. Nebel und Dämmerung schränken die Sicht ein. Zufallsereignisse bringen Versorgungskisten und bei aktivem Windwechsel je Zug auch Böen. Sind beide Optionen an, kann das Wetter umschlagen oder nach einer Warnung ein Blitz an der markierten Stelle einschlagen.</p>
+      <p><b>Wetter und Ereignisse.</b> „Atmosphäre“ ist rein optisch. Nur „Realistisch“ beeinflusst das Spiel. Zufallsereignisse lassen sich separat einschalten. Regen löscht Feuer und sammelt sich in Kratern. Nebel und Dämmerung schränken die Sicht ein. Zufallsereignisse bringen Versorgungskisten und bei aktivem Windwechsel je Zug auch Böen. Bei realistischem Wetter mit Zufallsereignissen kann das Wetter umschlagen oder nach einer Warnung ein Blitz an der markierten Stelle einschlagen.</p>
       <p><b>Sold.</b> Geld gibt es für Schaden und Abschüsse. Nach jeder Runde erhalten alle 10.000 Grundsold und 5.000 Aufholsold je Rang hinter dem Führenden. Wer den Führenden abschießt, kassiert 20.000 Kopfgeld extra.</p>
       <p><b>Speicherstand.</b> Das Gefecht wird zu Beginn jedes Zuges gesichert. Im Hauptmenü setzt „Fortsetzen“ es an dieser Stelle fort.</p>
       <p><b>Depot.</b> Wechsle zwischen Angriff und Verteidigung. BONUS kennzeichnet eigene BrawlTank-Extras ohne direkte Entsprechung im Scorched-Earth-Depot. Ein violetter Stern markiert die Bonusstufe. Die gelben Kästchen wählen die Stufe. Auf der Kauftaste stehen Stückzahl und Gesamtpreis. Du startest mit 99 Standardgranaten. Geht dir sämtliche Munition aus, bekommst du einen Notschuss. Ein Fehlkauf lässt sich mit „Rückgängig“ sofort zurücknehmen, solange das Depot offen ist.</p>

@@ -20,10 +20,30 @@ function groundAt(x) {
 function tankGround(x) { return Math.min(groundAt(x - 4), groundAt(x), groundAt(x + 4)); }
 
 /* ---------- Match / Runde ---------- */
-function newMatch(cfg, defer) {
+// Nur die ausgelosten Rollen landen im Spielstand. Die Aufstellung behält „Zufall“.
+function drawPersonalities(players, previous = []) {
+  const fixed = players.map(p => p.ai && Object.hasOwn(AI_TYPES, p.personality) ? p.personality : null);
+  const pool = Object.keys(AI_TYPES).filter(id => !fixed.includes(id));
+  const result = fixed.slice();
+  function assign(i) {
+    if (i === players.length) return true;
+    if (!players[i].ai || players[i].personality !== 'random') return assign(i + 1);
+    for (const id of shuffle(pool.slice())) {
+      if (id === previous[i] || result.includes(id)) continue;
+      result[i] = id;
+      if (assign(i + 1)) return true;
+      result[i] = null;
+    }
+    return false;
+  }
+  assign(0);
+  return result;
+}
+function newMatch(cfg, defer, previous) {
+  const roles = drawPersonalities(cfg.players, previous);
   S.cfg = cfg; S.demo = !!cfg.demo; S.resumed = false; S.round = 0; S.rounds = cfg.rounds;
   S.players = cfg.players.map((p, i) => ({
-    id: i, name: p.name, country: p.country, por: p.por === undefined ? i % 8 : p.por, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
+    id: i, personality: roles[i], name: p.name, country: p.country, por: p.por === undefined ? i % 8 : p.por, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
     money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: { fuel: 50, he75: 99 },
   }));
   if (S.demo) S.players.forEach(p => Object.assign(p.inv, { he88: 9, katjuscha: 3, napalm: 3, cluster: 3, v2: 2, airstrike: 2, roller: 3, bunker: 3, hail: 2 }));
@@ -40,7 +60,9 @@ function stockAll() { S.players.forEach(p => WEAPON_LIST.forEach(w => { if (w.pr
 /* Geländegenerator: Mittelpunktverschiebung + Landschaftstyp – schroffe Silhouetten mit großem Höhenunterschied */
 const LANDFORMS = ['berge', 'berge', 'huegel', 'tafel', 'schlucht', 'gipfel', 'hang'];
 function genTerrain() {
-  const W = S.W, n = W + 1, ro = clamp(S.theme.rough, .75, 1.1), type = S.landform = pick(LANDFORMS);
+  const W = S.W, n = W + 1, ro = clamp(S.theme.rough, .75, 1.1);
+  const type = S.cfg.terrain === 'flat' || LANDFORMS.includes(S.cfg.terrain) ? S.cfg.terrain : pick(LANDFORMS);
+  S.landform = type;
   let size = 1; while (size < W) size *= 2;
   const a = new Float32Array(size + 1), rough = type === 'huegel' ? .42 : type === 'berge' ? .58 : .5;
   a[0] = rnd(-1, 1); a[size] = rnd(-1, 1);
@@ -61,8 +83,8 @@ function genTerrain() {
     v[i] = y;
   }
   norm();
-  const low = rnd(505, 535), high = low - (low - rnd(185, 240)) * ro, h = new Float32Array(n);
-  for (let pass = type === 'berge' ? 2 : type === 'huegel' ? 8 : 4; pass-- > 0;) {
+  const low = type === 'flat' ? 410 : rnd(505, 535), high = low - (type === 'flat' ? 28 : (low - rnd(185, 240)) * ro), h = new Float32Array(n);
+  for (let pass = type === 'flat' ? 15 : type === 'berge' ? 2 : type === 'huegel' ? 8 : 4; pass-- > 0;) {
     let prev = v[0];
     for (let i = 1; i < W; i++) { const cur = v[i]; v[i] = (prev + cur * 2 + v[i + 1]) / 4; prev = cur; }
   }
@@ -80,7 +102,7 @@ function startRound() {
   S.liq = new Float32Array(S.W + 1); S.liqSrc = []; S.liqOn = false; S.liqA = 1e9; S.liqB = -1e9; S.liqT = 0;
   if (S.cfg.unlimited) stockAll();
   S.walls = (S.cfg.walls | 0) === 4 ? (Math.random() * 4) | 0 : S.cfg.walls | 0;
-  S.traces = []; S.dry = 0; S.players.forEach(p => { p.drone = null; });
+  S.traces = []; S.viewer = S.players.find(p => !p.ai)?.id; S.dry = 0; S.players.forEach(p => { p.drone = null; });
   for (const k of ['projectiles', 'particles', 'fires', 'planes', 'timers', 'texts', 'blasts', 'fx', 'scorch', 'beams']) S[k].length = 0;
   const n = S.players.length, slots = shuffle(S.players.map((_, i) => i));
   const xs = []; for (let gap = (S.W - 120) / n * .5; xs.length < n; gap *= .9) { xs.length = 0; for (let k = 0; k < 400 && xs.length < n; k++) { const x = Math.round(rnd(60, S.W - 60)); if (xs.every(q => Math.abs(q - x) >= gap)) xs.push(x); } }
@@ -89,7 +111,7 @@ function startRound() {
     const gy = S.h[p.x];
     for (let x = p.x - 10; x <= p.x + 10; x++) if (x >= 0 && x <= S.W) S.h[x] = gy + (S.h[x] - gy) * clamp((Math.abs(x - p.x) - 7) / 3, 0, 1);
     Object.assign(p, {
-      y: gy, vy: 0, hp: 100, alive: true, mag: 0, magMax: 0, shield: 0, angle: p.x < S.W / 2 ? 55 : 125, power: 60, weapon: 'he75',
+      y: gy, vy: 0, hp: 100, alive: true, rival: null, revengeId: null, learned: null, mag: 0, magMax: 0, shield: 0, angle: p.x < S.W / 2 ? 55 : 125, power: 60, weapon: 'he75',
       falling: false, dying: 0, wreck: false, burn: 0, tilt: 0, recoil: 0, roundDmg: 0, roundKills: 0, lastHitBy: null, chuting: false, smokeT: 0,
     });
   });
@@ -125,6 +147,7 @@ function nextTurn(inVolley) {
   if (S.cfg.sync) p = S.order.map(i => S.players[i]).find(q => q.alive && !q.lock);
   else do { S.turnPos = (S.turnPos + 1) % S.order.length; p = S.players[S.order[S.turnPos]]; } while (!p.alive && ++guard < 20);
   if (!p) return;
+  if (!p.ai) S.viewer = p.id;
   S.cur = p; S.phase = 'aim'; S.settleT = 0;
   // Ohne nutzbare Munition darf ein Zug nicht hängen bleiben.
   if (!ammo(p, p.weapon)) {
@@ -158,6 +181,9 @@ function fire(p) {
   if (S.phase !== 'aim' || p !== S.cur) return;
   const w = WEAPONS[p.weapon];
   if (ammo(p, w.id) !== Infinity) p.inv[w.id]--;
+  if (S.cfg.trace === 4 || S.cfg.trace === 2) {
+    S.traces = S.traces.filter(tr => tr.style || tr.player !== p.id);
+  }
   S.dry = (S.dry || 0) + 1;
   p.power = Math.min(p.power, maxPower(p)); UI.onFire(p); X.onShot(p);
   if (S.cfg.sync) {                                         // Salve: erst legen alle fest, dann feuern alle zugleich
@@ -285,6 +311,10 @@ function damage(t, amt, owner, pierce) {
   amt = Math.min(amt, t.hp); t.hp -= amt; X.onDamage(t, amt, owner);
   floatText(t.x + rnd(-6, 6), t.y - 22, '−' + amt, '#ff5a44');
   if (owner) {
+    if (owner !== t) {
+      t.revengeId = owner.id;
+      if (owner.personality === 'learner') owner.learned = owner.weapon;
+    }
     t.lastHitBy = owner;
     if (owner !== t) { S.dry = 0; earn(owner, amt * 100); owner.roundDmg += amt; owner.dmgTotal += amt; }
   }
@@ -343,6 +373,14 @@ function update(dt) {
   }
 }
 
+function recordTrace(p) {
+  if (!S.cfg.trace) return false;
+  if (S.cfg.trace === 2 || S.cfg.trace === 3) return !p.owner.ai;
+  return true;
+}
+function visibleTrace(tr) {
+  return tr.style || (S.cfg.trace !== 2 && S.cfg.trace !== 3) || tr.player === S.viewer;
+}
 function stepProjectile(p, dt) {
   const w = p.w; p.t += dt;
   if (p.dead) return true;
@@ -387,9 +425,9 @@ function stepProjectile(p, dt) {
   else if (wl === 2 && (p.x < 0 || p.x > S.W)) { p.x += p.x < 0 ? S.W : -S.W; p.tail.length = 0; if (p.tr) p.tr.pts.push(null); }
   if (w.kind !== 'trace') deflectByMagnet(p);
   if (p.tail && (p.trT += dt) > .016) { p.trT = 0; p.tail.push(p.x, p.y); if (p.tail.length > 44) p.tail.splice(0, 2); 
-    if (S.cfg.trace || w.kind === 'trace') {
+    if (recordTrace(p) || w.kind === 'trace') {
       if (!p.tr) {
-        p.tr = { c: p.owner.color, pts: [], style: w.kind === 'trace' ? w.id : null };
+        p.tr = { player: p.owner.id, c: p.owner.color, pts: [], style: w.kind === 'trace' ? w.id : null };
         S.traces.push(p.tr);
         if (S.traces.length > 70) {
           const old = S.traces.findIndex(tr => tr.style !== 'smokeTrace');
@@ -719,10 +757,22 @@ function simulate(p, angle, power, w) {
 function aiPlan(p) {
   const foes = S.players.filter(q => q.alive && q !== p);
   if (!foes.length) return;
-  const target = p.ai === 1 ? pick(foes) : foes.slice().sort((a, b) => (a.hp + Math.abs(a.x - p.x) * .08) - (b.hp + Math.abs(b.x - p.x) * .08))[Math.random() < .75 ? 0 : (Math.random() * foes.length) | 0];
+  let target;
+  if (p.personality === 'revenge') target = foes.find(q => q.id === p.revengeId);
+  if (p.personality === 'crown') {
+    const best = Math.max(...foes.map(q => q.score));
+    target = pick(foes.filter(q => q.score === best));
+  }
+  if (p.personality === 'chaos') target = pick(foes);
+  if (p.personality === 'learner') {
+    target = foes.find(q => q.id === p.rival);
+    if (!target) { p.learned = null; p.rival = null; }
+  }
+  if (!target) target = p.ai === 1 ? pick(foes) : foes.slice().sort((a, b) => (a.hp + Math.abs(a.x - p.x) * .08) - (b.hp + Math.abs(b.x - p.x) * .08))[Math.random() < .75 ? 0 : (Math.random() * foes.length) | 0];
+  if (p.personality === 'learner') p.rival = target.id;
   const dist = Math.abs(target.x - p.x);
   // Ausrüstung
-  while (p.hp < 60 && p.inv.repair > 0 && useItem(p, 'repair'));
+  while (p.hp < (p.personality === 'guard' ? 85 : 60) && p.inv.repair > 0 && useItem(p, 'repair'));
   if (p.shield <= 0) useItem(p, 'shield3') || useItem(p, 'shield2') || useItem(p, 'shield');
   if (!p.mag) useItem(p, 'mag2') || useItem(p, 'mag');
   if (!p.drone) useItem(p, 'drone');
@@ -730,7 +780,11 @@ function aiPlan(p) {
   const own = WEAPON_LIST.filter(w => !['item', 'passive', 'toggle', 'dirt'].includes(w.kind) && !w.noAI && ammo(p, w.id) > 0 && (w.id !== 'tsar' || dist > 190) && (w.r < dist - 25 || w.id === 'he75'));
   const special = own.filter(w => w.id !== 'he75');
   if (!own.length) p.inv.he75 = 1;
-  const w = special.length && (!ammo(p, 'he75') || Math.random() < (p.ai === 1 ? .35 : .65)) ? pick(special) : WEAPONS.he75;
+  const chance = { chaos: .75, bold: .95, saver: .22 }[p.personality] ?? (p.ai === 1 ? .35 : .65);
+  let w = special.length && (!ammo(p, 'he75') || Math.random() < chance) ? pick(special) : WEAPONS.he75;
+  if (p.personality === 'bold' && w.id !== 'he75') w = mostValuable(special);
+  if (p.personality === 'learner') w = own.find(item => item.id === p.learned) || w;
+  if (p.personality === 'chaos' && own.length) w = pick(own);
   p.weapon = w.id;
   if (p.inv.ring > 0 && p.ai >= 2 && foes.some(q => tankDist(q, p.x, p.y - 5) < WEAPONS.ring.r * .6)) {   // Gegner auf Tuchfühlung: Rundumschlag
     p.weapon = 'ring'; S.ai = { angle: p.angle, power: p.power, wait: S.demo ? .5 : .9 }; return;
@@ -764,11 +818,24 @@ function aiAct(p, dt) {
   if (Math.abs(da) < .05 && Math.abs(dp) < .05) { if ((A.hold = (A.hold || 0) + dt) > .3) { S.ai = null; fire(p); } }
 }
 
+function mostValuable(items) {
+  return items.reduce((a,b) => a.price / a.qty > b.price / b.qty ? a : b);
+}
 function aiShop(p) {
   let guard = 0;
   while (guard++ < 12) {
     const opts = WEAPON_LIST.filter(w => w.price > 0 && w.price <= p.money && (w.id !== 'he75' || p.inv.he75 < 10) && w.id !== 'dirt' && !w.noAI && (w.id !== 'fuel') && (w.id !== 'chute' || !(p.inv.chute > 1)) && (w.id !== 'auto' || !(p.inv.auto > 0)) && (w.kind !== 'item' || !(p.inv[w.id] > 0)));
-    if (!opts.length || Math.random() < .12) break;
+    if (!opts.length) break;
+    if (p.personality === 'saver') {
+      const luxury = opts.filter(w => w.price >= 10000 && w.price <= p.money * .6 && !p.inv[w.id]);
+      if (luxury.length) buy(p, mostValuable(luxury).id);
+      break;
+    }
+    const preferred = opts.filter(w => p.personality === 'guard'
+      ? ['item', 'toggle', 'passive'].includes(w.kind)
+      : p.personality === 'bold' && w.price >= 7000 && w.kind !== 'item');
+    if (guard <= 3 && preferred.length) { buy(p, pick(preferred).id); continue; }
+    if (Math.random() < .12) break;
     buy(p, pick(opts).id);
   }
 }

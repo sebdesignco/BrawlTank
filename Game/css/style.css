@@ -523,3 +523,27 @@ body.tablet .offer .purchase { min-width: 83px; }
   font: 11px/14px sans-serif; color: white; text-shadow: none; background: #833acf;
   border-radius: 50%; box-shadow: 0 0 0 1px #edcdff;
 }
+
+/* Persönlichkeiten und Spielregeln */
+.prow.computer .swatch { grid-row: span 3; }
+.prow .aiChoice { grid-column: 2 / -1; height: 28px; }
+body.tablet .prow .aiChoice { height: 34px; }
+.btn.choice { appearance: auto; text-align: center; text-transform: uppercase; cursor: pointer; min-width: 0; color-scheme: dark; }
+.btn.choice option { background: #19263e; color: white; }
+#setup .aiChoice { --face: #20689d; --lower: #135385; --rim: #0e345c; color: #fff; }
+#setup .opts select { width: 100%; padding: 4px; font-size: 15px; }
+#setup #oWeather .btn { flex: 1.65; }
+#setup #oWeather .btn:first-child { flex: .8; }
+#whoTank { overflow: hidden; text-overflow: ellipsis; }
+#banner { max-width: 96vw; overflow: hidden; text-overflow: ellipsis; letter-spacing: .06em; }
+#pause .menuBtns { flex-wrap: nowrap; flex-shrink: 0; }
+#aiList { display: grid; gap: 5px; }
+#aiList:empty { display: none; }
+#aiList div { background: #14213b; padding: 6px 10px; text-align: left; border-radius: 6px; }
+#aiList b, #rTable td small { display: block; color: #ffd864; }
+#aiList span { display: block; font: 13px/1.35 system-ui, sans-serif; color: var(--dim); }
+@media (max-width: 680px) {
+  #setup .prow .aiChoice { height: 24px; }
+  #setup #oWeather .btn { font-size: 11px; }
+  #banner { font-size: 16px; }
+}

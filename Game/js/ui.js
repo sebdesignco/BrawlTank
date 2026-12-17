@@ -9,8 +9,8 @@ const UI = {
   cfg: null, advOpen: false,
 
   defaults() {
-    return { rounds: 5, wind: 0, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 1, weather: 0, events: 0, money: 100000, theme: 'random', count: 4, v: 4,
-      players: COLORS.map((c, i) => ({ name: NAMES[i] || AI_NAMES[i - 4], ai: i ? 1 : 0, country: i ? null : 'de', color: c.hex, model: TANKS[i % TANKS.length].id, por: (i + 7) % 8 })) };
+    return { rounds: 5, wind: 0, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 4, terrain: 'random', weather: 2, events: 0, money: 100000, theme: 'random', count: 4, v: 4,
+      players: COLORS.map((c, i) => ({ name: NAMES[i] || AI_NAMES[i - 4], ai: i ? 1 : 0, personality: 'random', country: i ? null : 'de', color: c.hex, model: TANKS[i % TANKS.length].id, por: (i + 7) % 8 })) };
   },
 
   init() {
@@ -62,6 +62,15 @@ const UI = {
     tap('aClose', () => $('armory').classList.add('hidden'));
     tap('btnWeapon', () => this.openArmory());
     tap('btnPause', () => this.pause(true));
+    tap('pClear', () => {
+      S.traces = [];
+      for (const obj of S.projectiles) obj.tr = null;
+      try {
+        const save = JSON.parse(localStorage.getItem('brawltank.save'));
+        if (save?.stage === 'turn') X.write({ ...save, traces: [], smokeTraces: [] });
+      } catch (e) {}
+      this.pause(false);
+    });
     tap('pResume', () => this.pause(false));
     tap('pQuit', () => this.ask('GEFECHT VERLASSEN', 'Der Stand vom Beginn dieses Zuges bleibt gespeichert – im Hauptmenü geht es mit „Fortsetzen“ weiter.', 'VERLASSEN', () => this.toMenu()));
     tap('shDone', () => this.nextShop());
@@ -159,12 +168,14 @@ const UI = {
   cleanCfg() {
     const c = this.cfg, d = this.defaults(), pick = (v, list, def) => list.includes(v) ? v : def;
     c.count = pick(c.count, [2, 3, 4, 5, 6], 4); c.rounds = pick(c.rounds, [3, 5, 10], 5); c.wind = pick(c.wind, [0, 1, 2], 0); c.money = pick(c.money, [25000, 50000, 100000], d.money);
-    c.trace = pick(c.trace, [0, 1], d.trace);
-    c.weather = pick(c.weather, [0, 1], 0); c.events = pick(c.events, [0, 1], 0);
+    c.trace = pick(c.trace, [0, 1, 2, 3, 4], d.trace);
+    c.terrain = pick(c.terrain, Object.keys(TERRAIN_NAMES), 'random');
+    c.weather = pick(c.weather, [0, 1, 2], d.weather); c.events = pick(c.events, [0, 1], 0);
     c.walls = pick(c.walls | 0, [0, 1, 2, 3, 4], 0); c.theme = pick(c.theme, ['random', ...THEMES.map(t => t.id)], 'random');
     c.players.forEach((p, i) => {
       if (!p || typeof p !== 'object') p = c.players[i] = d.players[i];
       p.name = String(p.name == null ? '' : p.name).slice(0, 12); p.ai = pick(p.ai, [0, 1, 2, 3], d.players[i].ai);
+      p.personality = pick(p.personality, Object.keys(AI_TYPES), 'random');
       if (!TANKS.some(t => t.id === p.model)) p.model = d.players[i].model;
       if (!/^#[0-9a-f]{6}$/i.test(p.color || '')) p.color = d.players[i].color;
       if (!FLAGS[p.country] || (p.ai && p.country === 'de')) p.country = p.ai ? null : 'de';
@@ -264,14 +275,22 @@ const UI = {
     $('oWind').parentElement.classList.toggle('full', !c.wind);
     $('oWindFix').parentElement.classList.toggle('hidden', !c.wind);
     this.seg('oWindFix', [0, 1], c.windFix | 0, v => ['ZUG', 'RUNDE'][v], v => c.windFix = v);
-    this.seg('oTrace', [0, 1], c.trace | 0, v => ['AUS', 'AN'][v], v => c.trace = v);
-    this.seg('oWeather', [0, 1], c.weather, v => ['AUS', 'AN'][v], v => c.weather = v);
+    for (const [id, field, choices] of [['oTrace', 'trace', TRACE_NAMES], ['oTerrain', 'terrain', TERRAIN_NAMES]]) {
+      const select = $(id);
+      select.replaceChildren(...Object.entries(choices).map(([v, name]) => new Option(name, v)));
+      select.value = String(c[field]);
+      select.onchange = () => {
+        c[field] = field === 'trace' ? Number(select.value) : select.value;
+        SFX.click(); this.renderSetup();
+      };
+    }
+    this.seg('oWeather', [0, 2, 1], c.weather, v => WEATHER_NAMES[v].toUpperCase(), v => c.weather = v);
     this.seg('oEvents', [0, 1], c.events, v => ['AUS', 'AN'][v], v => c.events = v);
     this.seg('oStock', [0, 1], c.unlimited | 0, v => ['DEPOT', 'ALLES'][v], v => c.unlimited = v);
     this.seg('oMoney', [25000, 50000, 100000], c.money, v => v / 1000 + 'K', v => c.money = v);
     const th = THEMES.find(t => t.id === c.theme); $('oTheme').textContent = th ? th.name.toUpperCase() : 'WECHSELND';
     $('setup').classList.toggle('advOpen', !!this.advOpen); $('oMore').innerHTML = this.advOpen ? 'WENIGER REGELN <i class="tri u"></i>' : 'WEITERE REGELN <i class="tri d"></i>'; $('oMore').setAttribute('aria-expanded', String(!!this.advOpen));
-    $('oSum').textContent = ['Wind: ' + ['aus', 'Brise', 'Sturm'][c.wind], ['Reihum', 'Salve'][c.sync | 0], 'Arsenal: ' + ['Depot', 'alles'][c.unlimited | 0], 'Grenze: ' + ['offen', 'Prallwand', 'Umlauf', 'Beton', 'Zufall'][c.walls | 0], 'Flugbahnen ' + (c.trace ? 'an' : 'aus'), 'Wetter ' + (c.weather ? 'an' : 'aus'), 'Ereignisse ' + (c.events ? 'an' : 'aus')].join(' · ');
+    $('oSum').textContent = ['Wind: ' + ['aus', 'Brise', 'Sturm'][c.wind], ['Reihum', 'Salve'][c.sync | 0], 'Arsenal: ' + ['Depot', 'alles'][c.unlimited | 0], 'Grenze: ' + ['offen', 'Prallwand', 'Umlauf', 'Beton', 'Zufall'][c.walls | 0], 'Gelände ' + TERRAIN_NAMES[c.terrain], 'Spuren ' + TRACE_NAMES[c.trace], 'Wetter ' + WEATHER_NAMES[c.weather], 'Ereignisse ' + (c.events ? 'an' : 'aus')].join(' · ');
     const list = $('plist'); list.innerHTML = '';
     c.players.slice(0, c.count).forEach((p, i) => {
       const row = document.createElement('div'); row.className = 'prow';
@@ -300,7 +319,25 @@ const UI = {
       };
       const identity = document.createElement('div'); identity.className = 'identity';
       identity.append(inp, this.flagPicker(p, i));
-      row.append(sw, identity, tk, ty); list.appendChild(row);
+      row.append(sw, identity, tk, ty);
+      if (p.ai) {
+        row.classList.add('computer');
+        const style = document.createElement('select');
+        style.className = 'btn choice aiChoice';
+        style.setAttribute('aria-label', 'KI-Typ für Kommandant ' + (i + 1));
+        style.add(new Option('🔀  KI-Typ · Zufall', 'random'));
+        for (const [key, [icon, name, desc]] of Object.entries(AI_TYPES)) {
+          const option = new Option(icon + '  ' + name, key);
+          option.title = desc; style.add(option);
+        }
+        style.value = p.personality;
+        style.title = AI_TYPES[p.personality]?.[2] || 'Für jede neue Partie auslosen';
+        style.onchange = () => {
+          p.personality = style.value; style.title = style.selectedOptions[0].title || 'Für jede neue Partie auslosen'; SFX.click();
+        };
+        row.append(style);
+      }
+      list.appendChild(row);
     });
   },
   /* Leere Namen füllen, gleiche Namen unterscheidbar machen – Bestenliste und Banner hängen am Namen */
@@ -309,7 +346,7 @@ const UI = {
     return c.players.slice(0, c.count).map((p, i) => {
       let name = (p.name || '').trim() || 'Spieler ' + (i + 1); const k = name.toLowerCase();
       if (seen[k]) name = name.slice(0, 10) + ' ' + (++seen[k]); else seen[k] = 1;
-      return { name, country: p.country || this.randomFlags[i], ai: p.ai, color: p.color, model: p.model, por: p.por };
+      return { name, country: p.country || this.randomFlags[i], ai: p.ai, personality: p.personality, color: p.color, model: p.model, por: p.por };
     });
   },
   startMatch() {
@@ -317,8 +354,12 @@ const UI = {
     try { localStorage.setItem('brawltank.cfg', JSON.stringify(c)); } catch (e) { }
     S.themeSeed = (Math.random() * 5) | 0;
     CAM.userZ = 1.3; this.lastCur = null;
-    newMatch({ rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, windFix: c.windFix | 0, unlimited: c.unlimited | 0, trace: c.trace | 0, weather: c.weather, events: c.events, money: c.money, theme: c.theme,
-      players: this.roster(c) }, true);
+    let previous = this.previousRoles || [];
+    try { previous = JSON.parse(localStorage.getItem('brawltank.roles')) || previous; } catch (e) {}
+    newMatch({ terrain: c.terrain, rounds: c.rounds, wind: c.wind, walls: c.walls | 0, sync: c.sync | 0, windFix: c.windFix | 0, unlimited: c.unlimited | 0, trace: c.trace | 0, weather: c.weather, events: c.events, money: c.money, theme: c.theme,
+      players: this.roster(c) }, true, previous);
+    this.previousRoles = S.players.map(p => p.personality);
+    try { localStorage.setItem('brawltank.roles', JSON.stringify(this.previousRoles)); } catch (e) {}
     if (c.unlimited) { stockAll(); this.shopQueue = []; this.nextShop(); return; }
     S.players.filter(p => p.ai).forEach(aiShop);             // Einkauf schon vor der ersten Runde
     this.shopQueue = S.players.filter(p => !p.ai); this.nextShop();
@@ -332,7 +373,7 @@ const UI = {
   onTurn(p) {
     if (S.demo) return;
     this.held = {}; this.drag = null; $('armory').classList.add('hidden');
-    this.banner(p.name.toUpperCase() + (p.ai ? ' ZIELT …' : S.cfg.sync ? ' – ZIEL FESTLEGEN' : ' – FEUER FREI')); SFX.turn();
+    this.banner(p.name.toUpperCase() + (p.ai ? ' · ' + aiLabel(p).toUpperCase() : S.cfg.sync ? ' – ZIEL FESTLEGEN' : ' – FEUER FREI')); SFX.turn();
     if (!p.ai) haptic('light');
     drawIcon($('wIcon'), p.weapon);
   },
@@ -364,7 +405,7 @@ const UI = {
       $('wind').classList.toggle('hidden', !S.cfg.wind);
     }
     const p = S.cur || this.lastCur; if (!p) return; this.lastCur = p;
-    this.set('whoName', p.name.toUpperCase()); this.set('whoTank', p.model.name.toUpperCase());
+    this.set('whoName', p.name.toUpperCase()); this.set('whoTank', (aiLabel(p) || p.model.name).toUpperCase());
     if (this.last.chip !== p.color) { this.last.chip = p.color; $('whoChip').style.background = p.color; }
     if (this.last.playerId !== p.id) {
       this.last.playerId = p.id;
@@ -395,7 +436,7 @@ const UI = {
         for (const q of S.players) {
           const d = document.createElement('div'); d.className = 'rp' + (q.alive ? '' : ' dead') + (q === S.cur ? ' cur' : '');
           const chip = document.createElement('i'); chip.style.background = q.color;
-          const nm = document.createElement('b'); nm.textContent = q.name.toUpperCase();
+          const nm = document.createElement('b'); nm.textContent = (AI_TYPES[q.personality] ? AI_TYPES[q.personality][0] + ' ' : '') + q.name.toUpperCase(); nm.title = aiLabel(q);
           const bar = document.createElement('span'); const f = document.createElement('u'); const h = q.alive ? Math.max(0, Math.round(q.hp)) : 0;
           f.style.width = h + '%'; f.style.background = h > 50 ? '#6fd24f' : h > 25 ? '#e8b730' : '#e24b35'; bar.appendChild(f);
           const em = document.createElement('em'); em.textContent = q.alive ? h : '×';
@@ -424,13 +465,24 @@ const UI = {
     $('aGrid').replaceChildren(...groups.map(items => this.inventoryCard(items, p, false)));
     $('armory').classList.remove('hidden');
   },
-  pause(on) { if (S.demo) return; this.paused = on; if (on) SFX.silence(); else SFX.init(); $('pause').classList.toggle('hidden', !on); },
+  pause(on) {
+    if (S.demo) return;
+    this.paused = on;
+    if (on) {
+      SFX.silence();
+      $('pClear').disabled = !S.traces.some(tr => !tr.until || tr.until > S.time);
+      $('aiList').innerHTML = S.players.filter(q => q.ai && AI_TYPES[q.personality]).map(q =>
+        `<div><b>${esc(q.name)} · ${aiLabel(q)}</b><span>${AI_TYPES[q.personality][2]}</span></div>`).join('');
+      document.querySelector('#pause .sheet').scrollTop = 0;
+    } else SFX.init();
+    $('pause').classList.toggle('hidden', !on);
+  },
 
   /* ----- Wertung & Depot ----- */
   table(final) {
     const ps = S.players.slice().sort((a, b) => b.score - a.score);
     $('rTable').innerHTML = `<tr><th>KOMMANDANT</th><th>${final ? 'SIEGE' : 'SCHADEN'}</th><th>ABSCHÜSSE</th><th>SOLD GESAMT</th></tr>` +
-      ps.map((p, i) => `<tr class="${(final ? i === 0 : p === S.roundWinner) ? 'win' : ''}"><td><i style="background:${p.color}"></i>${flagImg(p.country)}${esc(p.name.toUpperCase())}</td><td>${final ? p.wins : p.roundDmg}</td><td>${final ? p.kills : p.roundKills}</td><td>${fmt(p.score)}</td></tr>`).join('');
+      ps.map((p, i) => `<tr class="${(final ? i === 0 : p === S.roundWinner) ? 'win' : ''}"><td><i style="background:${p.color}"></i>${flagImg(p.country)}${esc(p.name.toUpperCase())}${p.ai ? '<small>' + aiLabel(p) + '</small>' : ''}</td><td>${final ? p.wins : p.roundDmg}</td><td>${final ? p.kills : p.roundKills}</td><td>${fmt(p.score)}</td></tr>`).join('');
     return ps;
   },
   showRoundEnd() {

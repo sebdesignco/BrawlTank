@@ -44,7 +44,7 @@ function simulate(index) {
   X.saveTurn = X.record = X.clearSave = noop;
   S.themeSeed = Math.floor(Math.random()*5);
   newMatch({rounds:5,money:100000,theme:'random',wind:0,walls:0,sync:0,trace:1,weather:0,events:0,
-    players:TANKS.slice(0,4).map((model,i)=>({name:'KI'+i,ai:level,model:model.id,color:COLORS[i].hex}))},true);
+    players:TANKS.slice(0,4).map((model,i)=>({name:'KI'+i,ai:level,personality:process.argv.includes('--current')?'random':null,model:model.id,color:COLORS[i].hex}))},true);
   const onShot = X.onShot, onDamage = X.onDamage, originalEquip = equip, originalDeflect = deflectByMagnet;
   X.onShot = function(p) {
     shot = {owner:p, row:row(p.weapon), hit:false};

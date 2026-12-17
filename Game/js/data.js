@@ -54,6 +54,20 @@ const aiFlags = Object.keys(FLAGS).filter(code => code !== 'de');
 const flagImg = code => FLAGS[code] ? `<img class="flag" alt="${FLAGS[code].name}" src="${FLAGS[code].src}">` : '';
 /* Panzer-Profile (rein kosmetisch, gleiche Werte für faires Spiel).
    L=Wannenlänge, hh=Wannenhöhe, gl=Bugschräge, t=Turm, b=Rohr, wn/wr=Laufrollen */
+const AI_TYPES = {
+  chaos: ['🎲', 'Chaot', 'Wechselt oft Gegner und Ausstattung.'],
+  learner: ['🧠', 'Lernender', 'Bleibt am selben Gegner und merkt sich erfolgreiche Munition.'],
+  revenge: ['😈', 'Rächer', 'Nimmt sich den letzten Angreifer vor.'],
+  crown: ['👑', 'Königsmörder', 'Fordert den Tabellenführer heraus.'],
+  guard: ['🛡️', 'Defensiver', 'Kauft zuerst Schutz und repariert früh.'],
+  saver: ['💰', 'Geizhals', 'Spart für teure Extras und hält Reserven zurück.'],
+  bold: ['💥', 'Draufgänger', 'Setzt früh auf teure Sondermunition.'],
+};
+const aiLabel = p => AI_TYPES[p.personality]?.slice(0, 2).join(' ') || '';
+const TERRAIN_NAMES = { random: 'Wechselnd', flat: 'Flachland', huegel: 'Hügel', berge: 'Gebirge', schlucht: 'Schlucht', tafel: 'Plateau', gipfel: 'Gipfel', hang: 'Hang' };
+const TRACE_NAMES = ['Aus', 'Alle', 'Mein letzter Schuss', 'Alle eigenen', 'Letzter je Spieler'];
+const WEATHER_NAMES = ['Aus', 'Realistisch', 'Atmosphäre'];
+
 const TANKS = [
   { id: 'leopard2', name: 'Leopard 2', origin: 'Deutschland · 1979', L: 30, hh: 5, gl: 6, t: { type: 'wedge', w: 16, h: 5.2, off: -1 }, b: { len: 20, w: 1.3, evac: .5 }, wn: 7, wr: 1.9, skirt: true },
   { id: 'abrams', name: 'M1 Abrams', origin: 'USA · 1980', L: 30, hh: 4.6, gl: 7, t: { type: 'wedge', w: 17, h: 4.5, off: 0 }, b: { len: 18, w: 1.3, evac: .55 }, wn: 7, wr: 1.8, skirt: true },

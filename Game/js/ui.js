@@ -9,7 +9,7 @@ const UI = {
   cfg: null, advOpen: false,
 
   defaults() {
-    return { rounds: 5, wind: 0, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 4, terrain: 'random', weather: 2, events: 0, money: 100000, theme: 'random', count: 4, v: 4,
+    return { rounds: 5, wind: 0, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 4, terrain: 'random', weather: 2, events: 0, money: 50000, theme: 'random', count: 4, v: 5,
       players: COLORS.map((c, i) => ({ name: NAMES[i] || AI_NAMES[i - 4], ai: i ? 1 : 0, personality: 'random', country: i ? null : 'de', color: c.hex, model: TANKS[i % TANKS.length].id, por: (i + 7) % 8 })) };
   },
 
@@ -17,7 +17,7 @@ const UI = {
     cv = $('cv'); ctx = cv.getContext('2d'); $('ver').textContent = 'Version ' + VERSION;
     try { this.cfg = JSON.parse(localStorage.getItem('brawltank.cfg')); SFX.on = localStorage.getItem('brawltank.sound') !== '0'; } catch (e) { }
     if (!this.cfg || !Array.isArray(this.cfg.players) || this.cfg.players.length !== COLORS.length) this.cfg = this.defaults();
-    else if (this.cfg.v !== 4) {
+    else if (![4, 5].includes(this.cfg.v)) {
       const old = this.cfg, fresh = this.defaults();
       fresh.players.forEach((p, i) => {
         const q = old.players[i];
@@ -167,6 +167,11 @@ const UI = {
   /* Gespeicherte Einstellungen können beschädigt oder von einem älteren Stand sein – alles auf gültige Werte zurückführen */
   cleanCfg() {
     const c = this.cfg, d = this.defaults(), pick = (v, list, def) => list.includes(v) ? v : def;
+    // Den alten Standard einmalig umstellen. Laufende Partien haben eine eigene Konfiguration.
+    if (c.v === 4) {
+      if (c.money === 100000) c.money = d.money;
+      c.v = d.v;
+    }
     c.count = pick(c.count, [2, 3, 4, 5, 6], 4); c.rounds = pick(c.rounds, [3, 5, 10], 5); c.wind = pick(c.wind, [0, 1, 2], 0); c.money = pick(c.money, [25000, 50000, 100000], d.money);
     c.trace = pick(c.trace, [0, 1, 2, 3, 4], d.trace);
     c.terrain = pick(c.terrain, Object.keys(TERRAIN_NAMES), 'random');
@@ -531,6 +536,10 @@ const UI = {
     for (const [section, ids] of Object.entries(DEPOT_ORDER)) {
       const grid = $(section === 'attack' ? 'shGrid' : 'shDefenseGrid');
       grid.replaceChildren(...ids.map(id => this.inventoryCard(groups.get(id), p, true, section)));
+      const empty = document.createElement('p');
+      empty.className = 'shopEmpty hidden';
+      empty.setAttribute('role', 'status');
+      grid.append(empty);
       grid.scrollTop = 0;
     }
     this.shopSection('attack');
@@ -541,7 +550,7 @@ const UI = {
     card.className = 'card offer';
     card.innerHTML = '<div class="offerInfo"><canvas width="192" height="192" aria-hidden="true"></canvas><div class="col"><strong class="nm"></strong><span class="ds"></span></div></div><div class="offerActions"><div class="tiers"></div><small></small><button class="btn primary purchase"></button></div>';
     const tiers = card.querySelector('.tiers'), action = card.querySelector('.purchase');
-    let selected = (!shopping && items.find(w => w.id === player.weapon)) || items[0];
+    let selected = shopping ? null : items.find(w => w.id === player.weapon) || items[0];
     const update = () => {
       const w = selected, own = Math.floor(player.inv[w.id] || 0);
       if (!shopping) {
@@ -558,7 +567,6 @@ const UI = {
       }
       action.innerHTML = '<span>' + w.qty + '×</span> ' + fmt(w.price);
       action.setAttribute('aria-label', w.qty + '× ' + w.name + ' für ' + fmt(w.price) + ' Sold kaufen');
-      action.setAttribute('aria-disabled', String(player.money < w.price));
       card.querySelector('small').textContent = 'BESITZ ' + own;
     };
     const choose = w => {
@@ -603,14 +611,31 @@ const UI = {
         SFX.deny(); card.classList.remove('nope'); void card.offsetWidth; card.classList.add('nope');
       }
     };
-    if (shopping) this.shopCards.push({ items, choose, update, section, card });
-    choose(selected);
+    if (shopping) {
+      const refresh = () => {
+        const first = items.find(w => w.price <= player.money);
+        card.classList.toggle('hidden', !first);
+        if (!first) return;
+        Array.from(tiers.children).forEach((btn, i) => btn.classList.toggle('hidden', items[i].price > player.money));
+        if (!selected || selected.price > player.money) choose(first);
+        else update();
+      };
+      this.shopCards.push({ items, choose, refresh, section, card });
+    } else choose(selected);
     return card;
   },
   refreshShop() {
     $('shMoney').textContent = fmt(this.shopPlayer.money) + ' SOLD';
     $('shUndo').disabled = !this.shopLog.length;
-    this.shopCards.forEach(card => card.update());
+    this.shopCards.forEach(offer => offer.refresh());
+    const any = this.shopCards.some(offer => !offer.card.classList.contains('hidden'));
+    for (const grid of [$('shGrid'), $('shDefenseGrid')]) {
+      const empty = grid.querySelector('.shopEmpty');
+      empty.classList.toggle('hidden', !!grid.querySelector('.offer:not(.hidden)'));
+      empty.textContent = any
+        ? 'In diesem Bereich reicht dein Sold für kein Paket mehr. Im anderen Bereich gibt es noch Angebote.'
+        : 'Dein Sold reicht für kein weiteres Paket.' + (this.shopLog.length ? ' Du kannst einen Kauf zurücknehmen oder weiterspielen.' : '');
+    }
   },
   undoBuy() {
     const p = this.shopPlayer, id = this.shopLog.pop(), w = WEAPONS[id]; if (!p || !w) return;
@@ -618,8 +643,8 @@ const UI = {
     const offer = this.shopCards.find(entry => entry.items.includes(w));
     this.shopSection(offer.section);
     offer.choose(w);
-    offer.card.scrollIntoView({ block: 'nearest' });
     this.refreshShop();
+    offer.card.scrollIntoView({ block: 'nearest' });
   },
 };
 

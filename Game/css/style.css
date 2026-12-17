@@ -476,7 +476,6 @@ body.tablet #btnSkip { bottom: calc(124px + var(--sb)); font-size: 21px; padding
 #aGrid .offerActions small { color: var(--amber); font-size: 17px; }
 .tiers [aria-pressed=true] { --face: #40b0ff; --lower: #1978dd; --rim: #1151a3; border-color: #9cdeff; }
 .offer .purchase { min-width: 72px; }
-.purchase[aria-disabled=true] { --face: #495872; --lower: #37445d; --rim: #25334e; color: #ffc2b6; text-shadow: 0 1px var(--edge); }
 body.tablet :is(#shGrid, #shDefenseGrid, #aGrid) canvas { width: 78px; height: 78px; }
 body.tablet .offer .btn { min-height: 39px; font-size: 18px; padding: 2px 6px 5px; }
 body.tablet .tiers .btn { min-width: 36px; }
@@ -546,4 +545,9 @@ body.tablet .prow .aiChoice { height: 34px; }
   #setup .prow .aiChoice { height: 24px; }
   #setup #oWeather .btn { font-size: 11px; }
   #banner { font-size: 16px; }
+}
+
+.shopEmpty {
+  grid-column: 1 / -1; margin: 18px auto; max-width: 35em; padding: 14px;
+  color: var(--dim); text-align: center; font: 15px/1.45 system-ui, sans-serif;
 }

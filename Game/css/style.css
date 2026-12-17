@@ -459,12 +459,12 @@ body.tablet #btnSkip { bottom: calc(124px + var(--sb)); font-size: 21px; padding
 }
 
 /* Depot: Stufe ansehen und Artikel kaufen sind getrennte Aktionen. */
-:is(#shGrid, #shDefenseGrid, #aGrid) { grid-auto-rows: max-content; align-content: start; }
-:is(#shGrid, #shDefenseGrid, #aGrid) .offer { flex-direction: column; align-items: stretch; justify-content: space-between; cursor: default; min-width: 0; padding: 8px; gap: 7px; }
+:is(#shGrid, #shDefenseGrid, #shInventoryGrid, #aGrid) { grid-auto-rows: max-content; align-content: start; }
+:is(#shGrid, #shDefenseGrid, #shInventoryGrid, #aGrid) .offer { flex-direction: column; align-items: stretch; justify-content: space-between; cursor: default; min-width: 0; padding: 8px; gap: 7px; }
 .offerInfo, .offerActions, .tiers { display: flex; align-items: center; gap: 6px; }
 .offerInfo { flex: 1; }
 .offerInfo .nm { overflow-wrap: anywhere; }
-:is(#shGrid, #shDefenseGrid, #aGrid) canvas { width: 62px; height: 62px; }
+:is(#shGrid, #shDefenseGrid, #shInventoryGrid, #aGrid) canvas { width: 62px; height: 62px; }
 .offerActions { justify-content: space-between; }
 .offerActions small { letter-spacing: .05em; text-align: center; line-height: 1.15; }
 .tiers { gap: 3px; }
@@ -476,22 +476,22 @@ body.tablet #btnSkip { bottom: calc(124px + var(--sb)); font-size: 21px; padding
 #aGrid .offerActions small { color: var(--amber); font-size: 17px; }
 .tiers [aria-pressed=true] { --face: #40b0ff; --lower: #1978dd; --rim: #1151a3; border-color: #9cdeff; }
 .offer .purchase { min-width: 72px; }
-body.tablet :is(#shGrid, #shDefenseGrid, #aGrid) canvas { width: 78px; height: 78px; }
+body.tablet :is(#shGrid, #shDefenseGrid, #shInventoryGrid, #aGrid) canvas { width: 78px; height: 78px; }
 body.tablet .offer .btn { min-height: 39px; font-size: 18px; padding: 2px 6px 5px; }
 body.tablet .tiers .btn { min-width: 36px; }
 body.tablet .offer .purchase { min-width: 83px; }
-@media (max-width: 940px) { body.tablet :is(#shGrid, #shDefenseGrid, #aGrid) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 940px) { body.tablet :is(#shGrid, #shDefenseGrid, #shInventoryGrid, #aGrid) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
-  :is(#shGrid, #shDefenseGrid, #aGrid) { gap: 6px; padding: 6px; }
-  :is(#shGrid, #shDefenseGrid, #aGrid) .offer { padding: 6px; }
-  :is(#shGrid, #shDefenseGrid, #aGrid) canvas { width: 50px; height: 50px; }
+  :is(#shGrid, #shDefenseGrid, #shInventoryGrid, #aGrid) { gap: 6px; padding: 6px; }
+  :is(#shGrid, #shDefenseGrid, #shInventoryGrid, #aGrid) .offer { padding: 6px; }
+  :is(#shGrid, #shDefenseGrid, #shInventoryGrid, #aGrid) canvas { width: 50px; height: 50px; }
   .offerActions { gap: 3px; }
   .offer .tiers .btn { min-width: 27px; padding-inline: 3px; }
   .tiers i { width: 5px; height: 5px; }
   .offer .purchase { min-width: 60px; }
 }
 
-@media (max-width: 490px) { :is(#shGrid, #shDefenseGrid, #aGrid) { grid-template-columns: 1fr; } }
+@media (max-width: 490px) { :is(#shGrid, #shDefenseGrid, #shInventoryGrid, #aGrid) { grid-template-columns: 1fr; } }
 
 #shop .sheet { height: 100%; }
 #shSwitch { flex: none; gap: 7px; padding: 8px 10px 9px; background: #101e37; }
@@ -551,3 +551,17 @@ body.tablet .prow .aiChoice { height: 34px; }
   grid-column: 1 / -1; margin: 18px auto; max-width: 35em; padding: 14px;
   color: var(--dim); text-align: center; font: 15px/1.45 system-ui, sans-serif;
 }
+
+.prow .teamPick { grid-column: 1 / -1; grid-row: 3; min-height: 26px; }
+.prow.computer .teamPick { grid-row: 4; }
+.prow .teamA { --face: #179adf; --lower: #0965be; }
+.prow .teamB { --face: #e85a39; --lower: #b33220; }
+#teamHint, .weaponReport p, .stockReport { font: 13px/1.35 system-ui, sans-serif; color: var(--dim); margin: 6px 0; }
+.weaponValues { font: 650 12px/1.3 system-ui, sans-serif; color: var(--amber); }
+.weaponValues:empty { display: none; }
+.stockReport { grid-column: 1 / -1; order: -1; }
+.weaponReport { text-align: left; background: #101e37; padding: 9px; margin: 4px 0; border-radius: 6px; }
+.weaponReport summary { font: 18px var(--font); color: var(--amber); cursor: pointer; }
+.weaponReport table { width: 100%; font: 13px/1.5 system-ui, sans-serif; color: white; }
+.weaponReport :is(td,th):not(:first-child) { text-align: right; }
+@media (max-width: 490px) { #shSwitch .btn { font-size: 13px; letter-spacing: .02em; } }

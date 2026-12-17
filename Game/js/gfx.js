@@ -478,7 +478,7 @@ function drawOverlays(c) {
   if (!S.demo) for (const p of S.players) {
     if (!p.alive) continue;
     const y = p.y - 24 - 9 * k, cur = p === S.cur && S.phase === 'aim';
-    const label = (AI_TYPES[p.personality] ? AI_TYPES[p.personality][0] + ' ' : '') + p.name.toUpperCase();
+    const label = (AI_TYPES[p.personality] ? AI_TYPES[p.personality][0] + ' ' : '') + teamName(p);
     c.font = `bold ${6 * k}px ${FONT}`; c.lineJoin = 'round'; c.lineWidth = .55 * k; c.strokeStyle = 'rgba(0,0,0,.9)'; c.strokeText(label, p.x, y); c.fillStyle = cur ? '#fff' : 'rgba(255,255,255,.85)'; c.fillText(label, p.x, y);
     c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(p.x - 10.5 * k, y + 1.5 * k, 21 * k, 2.6 * k);
     c.fillStyle = p.hp > 50 ? '#6fd24f' : p.hp > 25 ? '#e8b730' : '#e24b35'; c.fillRect(p.x - 10 * k, y + 2 * k, 20 * k * p.hp / 100, 1.6 * k);

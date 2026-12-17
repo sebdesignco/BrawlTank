@@ -43,8 +43,10 @@ function simulate(index) {
   snapCamera = updateCamera = addP = updateParticles = floatText = noop;
   X.saveTurn = X.record = X.clearSave = noop;
   S.themeSeed = Math.floor(Math.random()*5);
-  newMatch({rounds:5,money:100000,theme:'random',wind:0,walls:0,sync:0,trace:1,weather:0,events:0,
-    players:TANKS.slice(0,4).map((model,i)=>({name:'KI'+i,ai:level,personality:process.argv.includes('--current')?'random':null,model:model.id,color:COLORS[i].hex}))},true);
+  const teams = process.argv.includes('--teams');
+  const sides = ['ABAB','ABABAB','ABBB'][index%3];
+  newMatch({rounds:5,money:teams ? 50000 : 100000,theme:'random',wind:0,walls:0,sync:teams ? index%2 : 0,trace:1,weather:0,events:0,
+    players:TANKS.slice(0,teams ? sides.length : 4).map((model,i)=>({team:teams ? sides[i] : null,name:'KI'+i,ai:level,personality:process.argv.includes('--current')?'random':null,model:model.id,color:COLORS[i].hex}))},true);
   const onShot = X.onShot, onDamage = X.onDamage, originalEquip = equip, originalDeflect = deflectByMagnet;
   X.onShot = function(p) {
     shot = {owner:p, row:row(p.weapon), hit:false};
@@ -77,10 +79,25 @@ function simulate(index) {
       shot=null;
       S.players.forEach(aiShop);
       startRound();
+      if (teams) {
+        const [p,q] = S.players.filter(p => p.team === 'B');
+        const hp = p.hp;
+        damage(p,100,q);
+        if (p.hp !== hp) throw Error('Teamschaden');
+      }
       let ticks=0;
       while(S.phase!=='roundEnd') {
         if(++ticks>300000) throw Error('Timeout '+seed+' Runde '+S.round);
         update(1/60);
+      }
+      if (teams) {
+        if (new Set(S.players.filter(p=>p.alive).map(p=>p.team)).size>1) throw Error('Vorzeitiger Abbruch');
+        for (const p of S.players) {
+          if (S.players.some(q=>allied(p,q) && p.wins!==q.wins)) throw Error('Teamsiege');
+          const stats = Object.values(p.weaponStats || {});
+          if (stats.some(s=>s.hits>s.shots) || stats.reduce((sum,s)=>sum+s.damage,0)!==p.dmgTotal) throw Error('Waffenstatistik');
+        }
+        teamResult();
       }
     }
     return {seed,level,rounds:S.round,stats};

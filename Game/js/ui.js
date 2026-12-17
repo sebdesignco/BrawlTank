@@ -9,8 +9,8 @@ const UI = {
   cfg: null, advOpen: false,
 
   defaults() {
-    return { rounds: 5, wind: 0, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 4, terrain: 'random', weather: 2, events: 0, money: 50000, theme: 'random', count: 4, v: 5,
-      players: COLORS.map((c, i) => ({ name: NAMES[i] || AI_NAMES[i - 4], ai: i ? 1 : 0, personality: 'random', country: i ? null : 'de', color: c.hex, model: TANKS[i % TANKS.length].id, por: (i + 7) % 8 })) };
+    return { teams: 0, rounds: 5, wind: 0, walls: 0, sync: 0, windFix: 0, unlimited: 0, trace: 4, terrain: 'random', weather: 2, events: 0, money: 50000, theme: 'random', count: 4, v: 5,
+      players: COLORS.map((c, i) => ({ team: i % 2 ? 'B' : 'A', name: NAMES[i] || AI_NAMES[i - 4], ai: i ? 1 : 0, personality: 'random', country: i ? null : 'de', color: c.hex, model: TANKS[i % TANKS.length].id, por: (i + 7) % 8 })) };
   },
 
   init() {
@@ -48,6 +48,7 @@ const UI = {
     $('oopsGo').addEventListener('click', () => location.reload());
     for (const id of ['armory', 'help', 'board']) $(id).addEventListener('click', e => { if (e.target === $(id)) { SFX.click(); id === 'armory' ? $(id).classList.add('hidden') : this.show('menu'); } });
     tap('shAttack', () => this.shopSection('attack'));
+    tap('shInventory', () => this.shopSection('inventory'));
     tap('shDefense', () => this.shopSection('defense'));
     tap('shUndo', () => this.undoBuy());
     tap('mStart', () => this.showSetup());
@@ -176,9 +177,11 @@ const UI = {
     c.trace = pick(c.trace, [0, 1, 2, 3, 4], d.trace);
     c.terrain = pick(c.terrain, Object.keys(TERRAIN_NAMES), 'random');
     c.weather = pick(c.weather, [0, 1, 2], d.weather); c.events = pick(c.events, [0, 1], 0);
+    c.teams = pick(c.teams, [0,1], 0);
     c.walls = pick(c.walls | 0, [0, 1, 2, 3, 4], 0); c.theme = pick(c.theme, ['random', ...THEMES.map(t => t.id)], 'random');
     c.players.forEach((p, i) => {
       if (!p || typeof p !== 'object') p = c.players[i] = d.players[i];
+      p.team = pick(p.team, ['A','B'], i % 2 ? 'B' : 'A');
       p.name = String(p.name == null ? '' : p.name).slice(0, 12); p.ai = pick(p.ai, [0, 1, 2, 3], d.players[i].ai);
       p.personality = pick(p.personality, Object.keys(AI_TYPES), 'random');
       if (!TANKS.some(t => t.id === p.model)) p.model = d.players[i].model;
@@ -272,6 +275,11 @@ const UI = {
   },
   renderSetup() {
     const c = this.cfg;
+    this.seg('oTeams', [0,1], c.teams | 0, v => v ? 'TEAMS' : 'EINZEL', v => c.teams = v);
+    const invalid = !!c.teams && new Set(c.players.slice(0,c.count).map(p => p.team)).size < 2;
+    $('sGo').disabled = invalid;
+    $('teamHint').classList.toggle('hidden', !c.teams);
+    $('teamHint').textContent = invalid ? 'Teile mindestens einen Panzer pro Team ein.' : 'Team am Panzer wechseln · Kein direkter Teamschaden · Rundensiege zählen, bei Gleichstand der Team-Sold.';
     this.seg('oCount', [2, 3, 4, 5, 6], c.count, v => v, v => c.count = v);
     this.seg('oRounds', [3, 5, 10], c.rounds, v => v, v => c.rounds = v);
     this.seg('oWind', [0, 1, 2], c.wind, v => ['AUS', 'BRISE', 'STURM'][v], v => c.wind = v);
@@ -325,6 +333,14 @@ const UI = {
       const identity = document.createElement('div'); identity.className = 'identity';
       identity.append(inp, this.flagPicker(p, i));
       row.append(sw, identity, tk, ty);
+      if (c.teams) {
+        const team = document.createElement('button');
+        team.className = 'btn teamPick team' + p.team;
+        team.textContent = 'TEAM ' + p.team + ' ⇄';
+        team.setAttribute('aria-label', p.name + ' · Team ' + p.team + ' wechseln');
+        team.onclick = () => { p.team = p.team === 'A' ? 'B' : 'A'; SFX.click(); this.renderSetup(); };
+        row.append(team);
+      }
       if (p.ai) {
         row.classList.add('computer');
         const style = document.createElement('select');
@@ -351,7 +367,7 @@ const UI = {
     return c.players.slice(0, c.count).map((p, i) => {
       let name = (p.name || '').trim() || 'Spieler ' + (i + 1); const k = name.toLowerCase();
       if (seen[k]) name = name.slice(0, 10) + ' ' + (++seen[k]); else seen[k] = 1;
-      return { name, country: p.country || this.randomFlags[i], ai: p.ai, personality: p.personality, color: p.color, model: p.model, por: p.por };
+      return { name, team: c.teams ? p.team : null, country: p.country || this.randomFlags[i], ai: p.ai, personality: p.personality, color: p.color, model: p.model, por: p.por };
     });
   },
   startMatch() {
@@ -378,7 +394,7 @@ const UI = {
   onTurn(p) {
     if (S.demo) return;
     this.held = {}; this.drag = null; $('armory').classList.add('hidden');
-    this.banner(p.name.toUpperCase() + (p.ai ? ' · ' + aiLabel(p).toUpperCase() : S.cfg.sync ? ' – ZIEL FESTLEGEN' : ' – FEUER FREI')); SFX.turn();
+    this.banner(teamName(p) + (p.ai ? ' · ' + aiLabel(p).toUpperCase() : S.cfg.sync ? ' – ZIEL FESTLEGEN' : ' – FEUER FREI')); SFX.turn();
     if (!p.ai) haptic('light');
     drawIcon($('wIcon'), p.weapon);
   },
@@ -410,7 +426,7 @@ const UI = {
       $('wind').classList.toggle('hidden', !S.cfg.wind);
     }
     const p = S.cur || this.lastCur; if (!p) return; this.lastCur = p;
-    this.set('whoName', p.name.toUpperCase()); this.set('whoTank', (aiLabel(p) || p.model.name).toUpperCase());
+    this.set('whoName', teamName(p)); this.set('whoTank', (aiLabel(p) || p.model.name).toUpperCase());
     if (this.last.chip !== p.color) { this.last.chip = p.color; $('whoChip').style.background = p.color; }
     if (this.last.playerId !== p.id) {
       this.last.playerId = p.id;
@@ -441,7 +457,7 @@ const UI = {
         for (const q of S.players) {
           const d = document.createElement('div'); d.className = 'rp' + (q.alive ? '' : ' dead') + (q === S.cur ? ' cur' : '');
           const chip = document.createElement('i'); chip.style.background = q.color;
-          const nm = document.createElement('b'); nm.textContent = (AI_TYPES[q.personality] ? AI_TYPES[q.personality][0] + ' ' : '') + q.name.toUpperCase(); nm.title = aiLabel(q);
+          const nm = document.createElement('b'); nm.textContent = (AI_TYPES[q.personality] ? AI_TYPES[q.personality][0] + ' ' : '') + teamName(q); nm.title = aiLabel(q);
           const bar = document.createElement('span'); const f = document.createElement('u'); const h = q.alive ? Math.max(0, Math.round(q.hp)) : 0;
           f.style.width = h + '%'; f.style.background = h > 50 ? '#6fd24f' : h > 25 ? '#e8b730' : '#e24b35'; bar.appendChild(f);
           const em = document.createElement('em'); em.textContent = q.alive ? h : '×';
@@ -485,27 +501,30 @@ const UI = {
 
   /* ----- Wertung & Depot ----- */
   table(final) {
-    const ps = S.players.slice().sort((a, b) => b.score - a.score);
+    const result = teamResult();
+    const ps = S.players.slice().sort((a, b) => (result && a.team.localeCompare(b.team)) || b.score - a.score);
+    const wins = (p,i) => final ? (result ? p.team === result.winner : i === 0) : p === S.roundWinner || allied(p,S.roundWinner);
     $('rTable').innerHTML = `<tr><th>KOMMANDANT</th><th>${final ? 'SIEGE' : 'SCHADEN'}</th><th>ABSCHÜSSE</th><th>SOLD GESAMT</th></tr>` +
-      ps.map((p, i) => `<tr class="${(final ? i === 0 : p === S.roundWinner) ? 'win' : ''}"><td><i style="background:${p.color}"></i>${flagImg(p.country)}${esc(p.name.toUpperCase())}${p.ai ? '<small>' + aiLabel(p) + '</small>' : ''}</td><td>${final ? p.wins : p.roundDmg}</td><td>${final ? p.kills : p.roundKills}</td><td>${fmt(p.score)}</td></tr>`).join('');
+      ps.map((p, i) => `<tr class="${wins(p,i) ? 'win' : ''}"><td><i style="background:${p.color}"></i>${flagImg(p.country)}${esc(teamName(p))}${p.ai ? '<small>' + aiLabel(p) + '</small>' : ''}</td><td>${final ? p.wins : p.roundDmg}</td><td>${final ? p.kills : p.roundKills}</td><td>${fmt(p.score)}</td></tr>`).join('');
     return ps;
   },
   showRoundEnd() {
     this.endSkip();
-    const last = S.round >= S.rounds, w = S.roundWinner;
+    const last = S.round >= S.rounds, w = S.roundWinner, result = teamResult();
     if (last) {
       const ps = this.table(true);
-      $('rTitle').textContent = 'GEFECHT BEENDET'; $('rSub').textContent = `SIEGER: ${ps[0].name.toUpperCase()} · ${fmt(ps[0].score)} SOLD`;
+      $('rTitle').textContent = 'GEFECHT BEENDET'; $('rSub').textContent = result ? (result.winner ? 'TEAM ' + result.winner + ' GEWINNT' : 'UNENTSCHIEDEN') + ' · ' + result.tally : `SIEGER: ${ps[0].name.toUpperCase()} · ${fmt(ps[0].score)} SOLD`;
       $('rNext').textContent = 'NEUES GEFECHT'; SFX.music('victory');
-      $('rArt').innerHTML = flagImg(ps[0].country); $('result').classList.add('final');
+      $('rArt').innerHTML = result ? '' : flagImg(ps[0].country); $('result').classList.add('final');
     } else {
       this.table(false);
-      $('rTitle').textContent = `RUNDE ${S.round} VON ${S.rounds}`; $('rSub').textContent = w ? `${w.name.toUpperCase()} HÄLT DAS FELD` : 'KEIN ÜBERLEBENDER';
+      $('rTitle').textContent = `RUNDE ${S.round} VON ${S.rounds}`; $('rSub').textContent = result ? (w ? 'TEAM ' + w.team + ' GEWINNT' : 'UNENTSCHIEDEN') + ' · ' + result.tally : w ? `${w.name.toUpperCase()} HÄLT DAS FELD` : 'KEIN ÜBERLEBENDER';
       $('rNext').textContent = 'INS DEPOT'; $('rArt').innerHTML = ''; $('result').classList.remove('final');
     }
     const aw = S.awards || [];
     $('rAwards').innerHTML = aw.map(a => `<div class="aw"><small>${a.title}</small><b style="color:${a.color}">${esc(a.name.toUpperCase())}</b><em>${esc(a.val)}</em></div>`).join('') +
       (last ? '' : `<p>Sold für alle: 10.000 Grundsold, dazu 5.000 Aufholsold je Rang hinter dem Führenden.</p>`);
+    $('rReports').innerHTML = S.players.map(p => this.weaponReport(p)).join('');
     this.show('result');
   },
   afterResult() {
@@ -519,8 +538,42 @@ const UI = {
     if (!p) { this.show(null); $('hud').classList.remove('hidden'); SFX.music('battle'); SFX.start(); startRound(); return; }
     SFX.music('shop'); X.saveShop(); this.shopPlayer = p; this.shopLog = []; this.renderShop(); this.show('shop');
   },
+  weaponValues(w) {
+    if (w.cap) return 'Schutz ' + Math.round(100*w.frac) + ' % · Kapazität ' + w.cap;
+    if (w.charges) return 'Ablenkungen ' + w.charges;
+    if (['item','toggle','passive'].includes(w.kind)) return '';
+    if (w.kind === 'laser') return 'Stärke ' + w.dmg + ' · Strahl statt Explosion';
+    if (w.kind === 'trace') return 'Stärke 0 · Kein Sprengradius';
+    if (w.kind === 'mole') return 'Bei Panzerkontakt bis 100 · Radius 14 m';
+    const power = ['clear','dirt'].includes(w.kind) ? '0' : 'bis 100';
+    const extra = w.subR ? ' + ' + w.subs + ' × ' + w.subR + ' m' :
+      w.kind === 'napalm' ? ' + Brand' : w.kind === 'tsar' ? ' · Durchschlag' : '';
+    const count = w.salvo || w.subs;
+    const atTen = Math.min(100, Math.round(blastPower(w.r, 10, w.kind === 'ring' ? RING_SCALE : 1)));
+    const comparison = power === '0' ? '' : ' · ' + atTen + ' Schaden bei 10 m';
+    return 'Stärke ' + power + ' · Radius ' + (count && !w.subR ? 'je ' : '') + w.r + ' m' + extra + comparison;
+  },
+  weaponReport(p) {
+    const rows = WEAPON_LIST.filter(w => p.weaponStats?.[w.id]?.shots);
+    if (!rows.length) return '';
+    return '<details class="weaponReport"><summary>WAFFENSTATISTIK · ' + esc(teamName(p)) + '</summary><table><tr><th>Waffe</th><th>Schüsse</th><th>Treffer</th><th>Ø Schaden</th></tr>' +
+      rows.map(w => {
+        const s = p.weaponStats[w.id];
+        return '<tr><td>' + esc(w.name) + '</td><td>' + s.shots + '</td><td>' + Math.round(100*s.hits/s.shots) + ' %</td><td>' + (s.damage/s.shots).toLocaleString('de-DE',{maximumFractionDigits:1}) + '</td></tr>';
+      }).join('') + '</table><p>Diese Partie · Gegnerschaden pro Schuss inklusive Fehlschüssen. Mehrfachtreffer zählen einmal für die Quote.</p></details>';
+  },
   shopSection(section) {
-    for (const [key, id] of [['attack', 'shAttack'], ['defense', 'shDefense']]) {
+    if (section === 'inventory') {
+      const p = this.shopPlayer, grid = $('shInventoryGrid');
+      const groups = this.inventoryGroups(w => p.inv[w.id] > 0);
+      grid.replaceChildren(...groups.map(items => this.inventoryCard(items, p, false, section)));
+      const report = document.createElement('div');
+      report.className = 'stockReport';
+      report.innerHTML = this.weaponReport(p) || 'Waffenstatistik ab dem ersten Schuss';
+      grid.append(report);
+      grid.scrollTop = 0;
+    }
+    for (const [key, id] of [['attack', 'shAttack'], ['defense', 'shDefense'], ['inventory','shInventory']]) {
       const button = $(id), active = section === key;
       button.classList.toggle('on', active);
       button.setAttribute('aria-pressed', String(active));
@@ -529,7 +582,7 @@ const UI = {
   },
   renderShop() {
     const p = this.shopPlayer;
-    $('shTitle').innerHTML = `DEPOT · <span style="--player:${p.color}">${esc(p.name.toUpperCase())}</span>`;
+    $('shTitle').innerHTML = `DEPOT · <span style="--player:${p.color}">${esc(teamName(p))}</span>`;
     $('shDone').textContent = this.shopQueue.length ? 'NÄCHSTER' : 'ABMARSCH';
     this.shopCards = [];
     const groups = new Map(this.inventoryGroups(w => w.price).map(items => [items[0].id, items]));
@@ -547,12 +600,18 @@ const UI = {
   },
   inventoryCard(items, player, shopping, section) {
     const card = document.createElement('article');
+    const stock = section === 'inventory';
     card.className = 'card offer';
-    card.innerHTML = '<div class="offerInfo"><canvas width="192" height="192" aria-hidden="true"></canvas><div class="col"><strong class="nm"></strong><span class="ds"></span></div></div><div class="offerActions"><div class="tiers"></div><small></small><button class="btn primary purchase"></button></div>';
+    card.innerHTML = '<div class="offerInfo"><canvas width="192" height="192" aria-hidden="true"></canvas><div class="col"><strong class="nm"></strong><span class="ds"></span></div></div><div class="weaponValues"></div><div class="offerActions"><div class="tiers"></div><small></small><button class="btn primary purchase"></button></div>';
     const tiers = card.querySelector('.tiers'), action = card.querySelector('.purchase');
     let selected = shopping ? null : items.find(w => w.id === player.weapon) || items[0];
     const update = () => {
       const w = selected, own = Math.floor(player.inv[w.id] || 0);
+      if (stock) {
+        card.querySelector('small').textContent = 'BESTAND × ' + own;
+        action.classList.toggle('hidden', true);
+        return;
+      }
       if (!shopping) {
         const n = ammo(player, w.id);
         const toggle = w.kind === 'toggle', passive = w.kind === 'passive';
@@ -573,6 +632,7 @@ const UI = {
       selected = w;
       const name = card.querySelector('.nm');
       name.textContent = w.name.toUpperCase();
+      if (shopping || stock) card.querySelector('.weaponValues').textContent = this.weaponValues(w);
       if (shopping && w.bonus) {
         const badge = document.createElement('span');
         badge.className = 'bonusBadge';
@@ -594,6 +654,7 @@ const UI = {
       b.onclick = () => { SFX.click(); choose(w); };
       tiers.append(b);
     }
+    if (stock) { choose(selected); return card; }
     if (!shopping) {
       action.onclick = () => {
         if (selected.kind === 'toggle') {

@@ -14,7 +14,7 @@
 <script>
 /* Versionsstand dieser Seite. Beim Start wird version.txt ohne Zwischenspeicher geholt: steht dort etwas Neueres,
    lädt die Seite unter neuer Adresse frisch; Stil und Skripte hängen den Stand an, damit kein alter Stand aus dem Cache kommt. */
-window.BUILD = '2.17 · 17.12.2026';
+window.BUILD = '2.18 · 17.12.2026';
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () { });
 document.write('<link rel="stylesheet" href="css/style.css?v=' + encodeURIComponent(BUILD) + '">');
 </script>
@@ -75,6 +75,7 @@ document.body.classList.toggle('tablet', tabletLayout());
         <div class="opt full"><small>KOMMANDANTEN</small><div class="seg" id="oCount"></div></div>
         <div class="opt"><small>RUNDEN</small><div class="seg" id="oRounds"></div></div>
         <div class="opt"><small>STARTKAPITAL</small><div class="seg" id="oMoney"></div></div>
+        <div class="opt full"><small>SPIELMODUS</small><div class="seg" id="oTeams"></div><p id="teamHint" class="hidden"></p></div>
         <div class="opt full"><small>SCHAUPLATZ</small><button class="btn wide" id="oTheme"></button></div>
         <div class="opt full"><button class="btn wide" id="oMore" aria-expanded="false"></button><div id="oSum"></div></div>
         <div class="opt adv"><small>WIND</small><div class="seg" id="oWind"></div></div>
@@ -102,15 +103,17 @@ document.body.classList.toggle('tablet', tabletLayout());
     <div id="shSwitch" class="seg" role="group" aria-label="Depotbereich">
       <button class="btn" id="shAttack" aria-controls="shGrid">ANGRIFF</button>
       <button class="btn" id="shDefense" aria-controls="shDefenseGrid">VERTEIDIGUNG</button>
+      <button class="btn" id="shInventory" aria-controls="shInventoryGrid">BESTAND</button>
     </div>
     <div class="grid" id="shGrid" aria-labelledby="shAttack"></div>
     <div class="grid hidden" id="shDefenseGrid" aria-labelledby="shDefense"></div>
+    <div class="grid hidden" id="shInventoryGrid" aria-labelledby="shInventory"></div>
   </div>
 </div>
 
 <!-- Rundenwertung / Endstand -->
 <div id="result" class="screen dim hidden">
-  <div class="sheet narrow"><header><h2 id="rTitle"></h2></header><div id="rArt"></div><div id="rSub"></div><table id="rTable"></table><div id="rAwards"></div>
+  <div class="sheet narrow"><header><h2 id="rTitle"></h2></header><div id="rArt"></div><div id="rSub"></div><table id="rTable"></table><div id="rAwards"></div><div id="rReports"></div>
     <div class="row"><button class="btn big" id="rMenu">HAUPTMENÜ</button><button class="btn big primary" id="rNext">WEITER</button></div></div>
 </div>
 

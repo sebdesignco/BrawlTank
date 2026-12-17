@@ -39,11 +39,23 @@ function drawPersonalities(players, previous = []) {
   assign(0);
   return result;
 }
+function allied(a, b) { return !!a?.team && a.team === b?.team; }
+function teamName(p) { return (p.team ? '[' + p.team + '] ' : '') + p.name.toUpperCase(); }
+function teamResult() {
+  if (!S.players[0].team) return null;
+  const teams = ['A', 'B'].map(id => {
+    const members = S.players.filter(p => p.team === id);
+    return { id, wins: members[0].wins, score: members.reduce((sum,p) => sum + p.score, 0) };
+  });
+  const [a,b] = teams;
+  const diff = a.wins - b.wins || a.score - b.score;
+  return { winner: diff > 0 ? 'A' : diff < 0 ? 'B' : null, tally: 'A ' + a.wins + ' : ' + b.wins + ' B' };
+}
 function newMatch(cfg, defer, previous) {
   const roles = drawPersonalities(cfg.players, previous);
   S.cfg = cfg; S.demo = !!cfg.demo; S.resumed = false; S.round = 0; S.rounds = cfg.rounds;
   S.players = cfg.players.map((p, i) => ({
-    id: i, personality: roles[i], name: p.name, country: p.country, por: p.por === undefined ? i % 8 : p.por, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
+    id: i, team: p.team || null, personality: roles[i], name: p.name, country: p.country, por: p.por === undefined ? i % 8 : p.por, ai: p.ai, color: p.color, model: TANKS.find(t => t.id === p.model) || TANKS[0],
     money: cfg.money, score: 0, kills: 0, dmgTotal: 0, wins: 0, inv: { fuel: 50, he75: 99 },
   }));
   if (S.demo) S.players.forEach(p => Object.assign(p.inv, { he88: 9, katjuscha: 3, napalm: 3, cluster: 3, v2: 2, airstrike: 2, roller: 3, bunker: 3, hail: 2 }));
@@ -207,7 +219,7 @@ function shoot(p, w) {
 
 /* Rundumschlag: Druckwelle wächst langsam um den eigenen Panzer. Fester Radius, das Gelände bleibt stehen */
 function fireRing(p, w) {
-  explode(p.x, p.y - 5, w.r, 1, p, { immune: p, noCrater: true, scale: 2.4, g: 1.5 });
+  explode(p.x, p.y - 5, w.r, 1, p, { immune: p, noCrater: true, scale: RING_SCALE, g: 1.5 });
   for (let i = 0; i < 40; i++) { const a = rnd(0, Math.PI * 2); addP('spark', p.x, p.y - 5, Math.cos(a) * rnd(60, 190), Math.sin(a) * rnd(60, 190), rnd(.5, 1.3), 1); }
   S.flash = Math.max(S.flash, .25); p.recoil = .6;
 }
@@ -282,7 +294,7 @@ function explode(x, y, r, dmg, owner, opt = {}) {
   // Der Feuerball dehnt sich aus: Krater und Druckwelle wachsen, Schaden trifft, sobald die Front den Panzer erreicht
   const a = Math.max(0, Math.floor(x - r) - 1), b = Math.min(S.W, Math.ceil(x + r) + 1), g = opt.g || .2 + r * .0085;
   S.blasts.push({ x, y, r, t: 0, g, dur: g + .3, rc: 0, dmg, owner, hit: new Set(), a, base: S.h.slice(a, b + 1), nuke: opt.nuke, immune: opt.immune, noCrater: opt.noCrater, scale: opt.scale || 1 });
-  for (const t of S.players) if (t.drone && t !== opt.immune && Math.hypot(t.drone.x - x, t.drone.y - y) < r + 6) droneDown(t);
+  for (const t of S.players) if (t.drone && (owner === t || !allied(t, owner)) && t !== opt.immune && Math.hypot(t.drone.x - x, t.drone.y - y) < r + 6) droneDown(t);
   S.fx.push(opt.nuke ? { x, y, r, t: 0, dur: 6.5, nuke: true } : { x, y, r, t: 0, dur: .95 + r * .012, flip: Math.random() < .5 });
   const n = Math.min(50, 8 + r * .8), soil = S.theme.soil;
   for (let i = 0; i < n; i++) {
@@ -299,6 +311,7 @@ function explode(x, y, r, dmg, owner, opt = {}) {
 }
 
 function damage(t, amt, owner, pierce) {
+  if (owner !== t && allied(owner, t)) return;
   if (!t.alive || t.dying) return;
   amt = Math.round(amt); if (amt <= 0) return;
   if (t.shield > 0 && pierce) { t.shield = 0; floatText(t.x, t.y - 34, 'PANZERUNG ZERSTÖRT', '#ffd45c'); }
@@ -364,7 +377,7 @@ function update(dt) {
     if (busy) S.settleT = 0;
     else if ((S.settleT += dt) > .75) {
       const live = S.players.filter(t => t.alive);
-      if (live.length <= 1) endRound();
+      if (live.length <= 1 || live.every(t => allied(t, live[0]))) endRound();
       else if (S.dry > live.length * 3 + 3) {                // Patt: lange kein Treffer mehr – Verschleiß setzt allen zu
         S.dry -= live.length; S.settleT = 0; floatText(CAM.x, CAM.top + 70, 'PATT – VERSCHLEISS', '#ffb34a');
         live.forEach(t => damage(t, 8, null));
@@ -409,7 +422,7 @@ function stepProjectile(p, dt) {
     return false;
   }
   if (w.guided && !p.spent && p.t > .45 && (p.homing || p.vy > -20)) {                // Lenkflugkörper: Suchkopf erfasst nur Ziele in der Nähe und dreht träge ein
-    let tg = p.tg; if (!tg || !tg.alive) { let bd = 1e9; tg = null; for (const t of S.players) if (t.alive && t !== p.owner) { const q = Math.hypot(t.x - p.x, t.y - p.y); if (q < bd) { bd = q; tg = t; } } if (bd > 150) tg = null; p.tg = tg; }
+    let tg = p.tg; if (!tg || !tg.alive) { let bd = 1e9; tg = null; for (const t of S.players) if (t.alive && t !== p.owner && !allied(t,p.owner)) { const q = Math.hypot(t.x - p.x, t.y - p.y); if (q < bd) { bd = q; tg = t; } } if (bd > 150) tg = null; p.tg = tg; }
     if (tg) {
       const sp = Math.max(170, Math.hypot(p.vx, p.vy)), cur = Math.atan2(p.vy, p.vx), W = S.W, gx = S.walls === 2 ? ((tg.x - p.x + 1.5 * W) % W + W) % W - W / 2 : tg.x - p.x, want = Math.atan2(tg.y - 5 - p.y, gx);
       let df = want - cur; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI;
@@ -459,7 +472,7 @@ function stepProjectile(p, dt) {
 // Ein Flugobjekt kann denselben Magnetschild nur einmal auslösen.
 function deflectByMagnet(p) {
   for (const t of S.players) {
-    if (!t.alive || !t.mag || t === p.owner || p.bouncedBy?.has(t)) continue;
+    if (!t.alive || !t.mag || t === p.owner || allied(t,p.owner) || p.bouncedBy?.has(t)) continue;
     const dx = p.x - t.x, dy = p.y - (t.y - 5);
     if (dx * dx + dy * dy > 24 * 24 || dx * p.vx + dy * p.vy >= 0) continue;
     if (!p.bouncedBy) p.bouncedBy = new Set();
@@ -548,6 +561,10 @@ function nuke(x, y, w, o) {
   for (let i = 0; i < 60; i++) addP('smoke', x + rnd(-1, 1) * w.r, groundAt(clamp(x + rnd(-1, 1) * w.r, 0, S.W)), rnd(-120, 120), rnd(-30, 0), rnd(2, 4), rnd(8, 16));
 }
 
+const RING_SCALE = 2.4;
+function blastPower(radius, distance, scale = 1) {
+  return distance > radius ? 0 : 100 * (1 - distance / (1.02 * radius)) * scale;
+}
 function growBlast(bl) {
   const k = Math.min(1, bl.t / bl.g), rn = bl.r * (1 - (1 - k) * (1 - k)), h = S.h;
   if (rn - bl.rc < .5 && k < 1) return;
@@ -564,7 +581,7 @@ function growBlast(bl) {
   for (const t of S.players) {
     if (!t.alive || bl.hit.has(t) || t === bl.immune) continue;
     const d = tankDist(t, cx, cy), reach = 1.02 * bl.r;        // Volltreffer zerstört, sonst fällt der Schaden linear bis zum Rand des Feuerballs
-    if (d < reach && d <= r) { bl.hit.add(t); if (bl.dmg > 0) damage(t, 100 * (1 - d / reach) * bl.scale, bl.owner, bl.nuke); }
+    if (d < reach && d <= r) { bl.hit.add(t); if (bl.dmg > 0) damage(t, blastPower(bl.r, d, bl.scale), bl.owner, bl.nuke); }
   }
 }
 
@@ -711,7 +728,7 @@ function updateDrones(dt) {
     if (!t.alive) { droneDown(t); continue; }
     let tg = null, bd = 88;
     for (const pr of S.projectiles) {
-      if (pr.w.kind === 'trace' || pr.owner === t || pr.dead || pr.dig !== undefined || pr.roll || pr.mole !== undefined || pr.t < .15) continue;
+      if (pr.w.kind === 'trace' || pr.owner === t || allied(t,pr.owner) || pr.dead || pr.dig !== undefined || pr.roll || pr.mole !== undefined || pr.t < .15) continue;
       const q = Math.hypot(pr.x - d.x, pr.y - d.y); if (q < bd) { bd = q; tg = pr; }
     }
     const hx = tg ? tg.x : t.x + (t.angle > 90 ? 19 : -19), hy = tg ? tg.y : t.y - 27 + Math.sin(S.time * 3 + t.id) * 1.5;
@@ -734,7 +751,7 @@ function droneDown(t) {
 function endRound() {
   S.phase = 'roundEnd'; S.cur = null;
   const w = S.players.find(p => p.alive) || null; S.roundWinner = w;
-  if (w) w.wins++;                                          // Geld gibt es nur für Schaden und Abschüsse
+  if (w) for (const p of S.players) if (p === w || allied(p, w)) p.wins++;                                          // Geld gibt es nur für Schaden und Abschüsse
   if (S.demo) { S.timers.push({ t: 2.5, fn: startRound }); return; }
   SFX.win(); X.endRound();
   S.timers.push({ t: 1.4, fn: () => UI.showRoundEnd() });
@@ -755,7 +772,7 @@ function simulate(p, angle, power, w) {
 }
 
 function aiPlan(p) {
-  const foes = S.players.filter(q => q.alive && q !== p);
+  const foes = S.players.filter(q => q.alive && q !== p && !allied(q,p));
   if (!foes.length) return;
   let target;
   if (p.personality === 'revenge') target = foes.find(q => q.id === p.revengeId);

@@ -33,9 +33,15 @@ const X = {
 
   /* ---------- Schüsse, Treffer, Auszeichnungen ---------- */
   onShot(p) { if (this.lastShooter && !this.lastShooter.shotHit && this.lastShooter.alive && Math.random() < .4) SFX.voice(this.lastShooter, 'miss'); else if (Math.random() < .45) SFX.voice(p, 'fire', .25);
+    p.shotWeapon = p.weapon;
+    const records = p.weaponStats ||= {};
+    const stat = records[p.weapon] ||= { shots: 0, hits: 0, damage: 0 };
+    stat.shots++;
     this.lastShooter = p; p.rShots++; p.shotHit = false; p.shotKills = 0; p.shotX = p.x; this.light(muzzlePos(p).x, muzzlePos(p).y, 70, .25); },
   onDamage(t, amt, owner) {
     if (!owner || owner === t || !owner.rShots) return;
+    const stat = owner.weaponStats?.[owner.shotWeapon];
+    if (stat) { stat.damage += amt; if (!owner.shotHit) stat.hits++; }
     if (!owner.shotHit) { owner.shotHit = true; owner.rHits++; if (t.hp >= DEAD_HP) SFX.voice(owner, 'hit', .35, amt >= 60 ? 1 : 0); }
     owner.rBig = Math.max(owner.rBig, amt); owner.rFar = Math.max(owner.rFar, Math.abs(t.x - (owner.shotX === undefined ? owner.x : owner.shotX)));
   },
@@ -73,6 +79,7 @@ const X = {
     catch (e) { return this.tempStats = Object.create(null); }
   },
   record(final) {
+    const result = teamResult();
     const st = this.stats(), top = S.players.slice().sort((a, b) => b.score - a.score)[0];
     for (const p of S.players) {
       const name = p.name.trim(); if (!name) continue;
@@ -80,10 +87,10 @@ const X = {
       const k = p.ai ? 'brawltank.ai.' + p.ai + '.' + name : name;
       const s = st[k] = Object.assign({ matches: 0, wins: 0, rounds: 0, roundWins: 0, kills: 0, dmg: 0, shots: 0, hits: 0, far: 0, big: 0, sold: 0 }, st[k]);
       s.name = name; s.ai = p.ai; s.country = p.country;
-      s.rounds++; if (p === S.roundWinner) s.roundWins++;
+      s.rounds++; if (p === S.roundWinner || allied(p,S.roundWinner)) s.roundWins++;
       s.kills += p.roundKills || 0; s.dmg += p.roundDmg || 0; s.shots += p.rShots || 0; s.hits += p.rHits || 0;
       s.far = Math.max(s.far, Math.round(p.rFar || 0)); s.big = Math.max(s.big, Math.round(p.rBig || 0));
-      if (final) { s.matches++; s.sold += Math.round(p.score); if (p === top) s.wins++; }
+      if (final) { s.matches++; s.sold += Math.round(p.score); if (result ? p.team === result.winner : p === top) s.wins++; }
     }
     try { localStorage.setItem('brawltank.stats', JSON.stringify(st)); this.tempStats = null; } catch (e) { this.tempStats = st; }
   },
@@ -101,6 +108,7 @@ const X = {
   packPlayers() {
     return S.players.map(p => {
       const o = {}; for (const k in p) { const v = p[k]; if (v === null || ['number', 'string', 'boolean'].includes(typeof v)) o[k] = v; }
+      o.weaponStats = p.weaponStats;
       o.inv = Object.assign({}, p.inv); o.model = p.model.id; o.drone = p.drone ? { x: p.drone.x, y: p.drone.y } : null; return o;
     });
   },
